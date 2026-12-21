@@ -126,6 +126,39 @@ if(pendingInvite){
   }catch{element('joinStatus').textContent='Reconnect and try again.'}
  }
 }
+const REVIEW_VERSION='riya-2026-12-20-v1';
+async function applyReviewedSnapshot(info,previous){
+ if(account!=='riya'||info.reviewVersion===REVIEW_VERSION||!info.rows[0].length)return info;
+ const response=await api('reviewed-snapshot');
+ if(!response.ok)return info;
+ const review=await response.json();
+ if(review.reviewVersion!==REVIEW_VERSION||!Array.isArray(review.rows))return info;
+ // Keep the member's imported records and annotate only matched rows.
+ const norm=value=>String(value||'').trim().toLowerCase();
+ const personKey=r=>norm(r[4])||norm(r[0])+'|'+r[3];
+ const people=new Map(review.rows[0].map(r=>[personKey(r),r]));
+ const companies=new Map(review.rows[1].map(r=>[norm(r[0]),r]));
+ const rows=info.rows.map((list,i)=>list.map(r=>{
+  const match=i===0?people.get(personKey(r)):companies.get(norm(r[0]));
+  if(!match)return r;
+  if(i===0){
+   const next=r.slice();
+   if(norm(r[1])===norm(match[1])&&norm(r[2])===norm(match[2]))next[9]=match[9];
+   next[6]=match[6];next[7]=match[7];next[8]=match[8];
+   return next;
+  }
+  return [r[0],r[1],match[2],r[3],r[4],r[5],...match.slice(6)];
+ }));
+ const updated={...info,rows,details:review.details,reviewed:true,messages:true,reviewVersion:REVIEW_VERSION};
+ const iv=crypto.getRandomValues(new Uint8Array(12));
+ const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},sessionKey,encoder.encode(JSON.stringify(updated)));
+ const buffer=await new Blob([iv,encrypted]).arrayBuffer();
+ const prefix=new Uint8Array(4);new DataView(prefix.buffer).setUint32(0,previous?.byteLength||0);
+ const saved=await api('save-reviewed',new Blob([prefix,previous||new ArrayBuffer(0),buffer]));
+ if(!saved.ok)return info;
+ await storage('put',buffer,cacheKey()).catch(()=>{});
+ return updated;
+}
 function guestDetails(){
  element('contact').innerHTML='<option>All contact details</option><option>Has email</option><option>Has profile</option><option>No email</option>';
  document.querySelector('footer').innerHTML='<details><summary>About your data</summary><p>Imported LinkedIn CSVs belong to this account. Industries are estimated from role and company keywords. Employer matches ignore case. Messaging history is unavailable. The date shown is your import date.</p></details>';
@@ -163,9 +196,10 @@ async function authenticate(restored){
    info=JSON.parse(new TextDecoder().decode(clear));
    if(online)await storage('put',buffer,cacheKey()).catch(()=>{});
   }
-  window.isGuest=account!=='atlas';
+  if(online&&account==='riya'){try{info=await applyReviewedSnapshot(info,buffer)}catch{}}
+  window.isGuest=account!=='atlas'&&!info.reviewed;
   if(isGuest)guestDetails();
-  else for(const [id,value] of Object.entries(info.details)){
+  else for(const [id,value] of Object.entries(info.details||{})){
    (id==='footer'?document.querySelector('footer'):element(id)).innerHTML=value;
   }
   window.atlasData=info.rows;sessionInfo=info;
@@ -175,8 +209,8 @@ async function authenticate(restored){
    catch{showNotice('Could not remember this sign-in on this device.')}
   }
   window.snapshotDate=info.date||(isGuest?null:'2026-12-19');
-  element('imports').hidden=!isGuest;
-  element('invitations').hidden=isGuest;
+  element('imports').hidden=account==='atlas';
+  element('invitations').hidden=account!=='atlas';
   const stamp=snapshotDate?new Date(snapshotDate+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'}):'No import yet';
   element('stamp').textContent=stamp;
   element('dataSummary').textContent=stamp+' · '+info.rows[0].length+' connections · '+info.rows[1].length+' company follows';
@@ -258,7 +292,20 @@ element('saveData').onclick=async()=>{
   }
   if(!seen.size)throw Error('Choose a file first.');
   if(!confirm('Save '+updated[0].length+' connections and '+updated[1].length+' company follows? This replaces the selected lists.'))return;
-  const bytes=encoder.encode(JSON.stringify({rows:updated,date:new Date().toISOString().slice(0,10)}));
+  const previous=atlasData;
+  if(sessionInfo.reviewed){
+   for(const i of seen){
+    const norm=s=>String(s||'').trim().toLowerCase();
+    const key=r=>i===0?norm(r[4])||norm(r[0])+'|'+r[3]:norm(r[0]);
+    const old=new Map(previous[i].map(r=>[key(r),r]));
+    updated[i]=updated[i].map(row=>{
+     const prior=old.get(key(row));if(!prior)return row;
+     if(i===0){const next=row.slice();if(norm(row[1])===norm(prior[1])&&norm(row[2])===norm(prior[2]))next[9]=prior[9];next[6]=prior[6];next[7]=prior[7];next[8]=prior[8];return next}
+     return [row[0],row[1],prior[2],row[3],row[4],row[5],...prior.slice(6)];
+    });
+   }
+  }
+  const bytes=encoder.encode(JSON.stringify({...sessionInfo,rows:updated,date:new Date().toISOString().slice(0,10)}));
   if(bytes.length>8388580)throw Error('The combined lists exceed 8 MB.');
   const iv=crypto.getRandomValues(new Uint8Array(12));
   const sealed=await crypto.subtle.encrypt({name:'AES-GCM',iv},sessionKey,bytes);
@@ -266,7 +313,7 @@ element('saveData').onclick=async()=>{
   const response=await api('save',buffer);
   if(!response.ok)throw Error('Could not save your lists. Try again online.');
   await storage('put',buffer,cacheKey()).catch(()=>{});
-  window.atlasData=updated;
+  window.atlasData=updated;sessionInfo={...sessionInfo,rows:updated};
   window.snapshotDate=new Date().toISOString().slice(0,10);
   element('dataSummary').textContent=updated[0].length+' connections · '+updated[1].length+' company follows';
   element('stamp').textContent=snapshotDate;

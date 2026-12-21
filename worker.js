@@ -1,5 +1,6 @@
 import { linkedIn } from './linkedin.js';
 import vault from './vault.generated.js';
+import reviewed from './riya-review.generated.js';
 import { DurableObject } from 'cloudflare:workers';
 const headers = {'Cache-Control':'private, no-store','X-Content-Type-Options':'nosniff',
   'Content-Type':'application/octet-stream','Cross-Origin-Resource-Policy':'same-origin'};
@@ -104,7 +105,7 @@ export default {
     }
     const op=action.match(/^\/api\/linkedin\/(status|connect|refresh|disconnect|callback)$/)?.[1];
     if(op==='callback'&&request.method==='GET')return linkedIn(request,env,env.ACCOUNTS.getByName('private-v1'),null,op);
-    if(!op&&!['/api/snapshot','/api/invite','/api/register','/api/save','/api/password'].includes(action))return reply(404);
+    if(!op&&!['/api/snapshot','/api/invite','/api/register','/api/save','/api/password','/api/reviewed-snapshot','/api/save-reviewed'].includes(action))return reply(404);
     if(request.method!=='POST'||request.headers.get('Origin')!==url.origin)return reply(403);
     const token=request.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9+/]{43}=)$/)?.[1];
     if(!token)return reply(401);
@@ -115,6 +116,25 @@ export default {
     if(op){
       if(op==='callback'||!(await accounts.valid(account,proof,vault.verifier)))return reply(401);
       return linkedIn(request,env,accounts,account,op);
+    }
+    if(action==='/api/save-reviewed'){
+      if(account!=='riya'||!await accounts.valid(account,proof,vault.verifier))return reply(403);
+      const size=Number(request.headers.get('Content-Length'));
+      if(!Number.isInteger(size)||size<32||size>16777220)return reply(413);
+      const data=await request.arrayBuffer();
+      if(data.byteLength!==size)return reply(400);
+      const oldLength=new DataView(data).getUint32(0);
+      if(oldLength>8388608||4+oldLength+28>size||size-4-oldLength>8388608)return reply(400);
+      const kdf=await accounts.kdf(account);
+      return reply(await accounts.rotate(account,proof,vault.verifier,data.slice(4,4+oldLength),data.slice(4+oldLength),hex(proof),new ArrayBuffer(0),kdf));
+    }
+    if(action==='/api/reviewed-snapshot'){
+      if(account!=='riya'||!await accounts.valid(account,proof,vault.verifier))return reply(403);
+      if(!env.RIYA_REVIEW_KEY)return reply(503);
+      const bytes=Uint8Array.from(atob(reviewed),c=>c.charCodeAt(0));
+      const key=await crypto.subtle.importKey('raw',Uint8Array.from(atob(env.RIYA_REVIEW_KEY),c=>c.charCodeAt(0)),'AES-GCM',false,['decrypt']);
+      const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:bytes.slice(0,12)},key,bytes.slice(12));
+      return new Response(clear,{headers:{...headers,'Content-Type':'application/json'}});
     }
     if(account==='atlas'){
       if(!await accounts.valid(account,proof,vault.verifier))return reply(401);

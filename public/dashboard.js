@@ -40,7 +40,7 @@ function evidence(r){
  const role=job.length?'<div>Role · '+esc(job.join(' / '))+'</div>':'';
  return '<div class=evidence>'+(lines||role?'':'<small>Unclassified</small>')+lines+role+(added?'<small>New aviation match</small>':'')+(maybe?'<small>Possible aviation · unconfirmed</small>':'')+'</div>'
 }
-const two=r=>!!(r[6]&&r[7]),cold=r=>two(r)&&r[8]<'2026-06-22',pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+const two=r=>!!(r[6]&&r[7]),cold=r=>two(r)&&r[8]<new Date(new Date((snapshotDate||'2026-12-19')+'T12:00:00Z').getTime()-180*86400000).toISOString().slice(0,10),pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
 const reach=new Map;
 for(let r of people)if(r[1]&&two(r))reach.set(lower(r[1]),(reach.get(lower(r[1]))||0)+1);
 const depth=r=>reach.get(lower(r[1]))||0;
