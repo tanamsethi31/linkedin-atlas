@@ -141,7 +141,7 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
 .dark #insight{background:#153a3f}
 @media(max-width:600px){#prefs{margin:10px auto auto}#app nav .brand{font-size:16px}}
 @media(prefers-reduced-motion:reduce){#dark i:before{transition:none}}
-.member #topics :is(th,td):nth-child(4),.member #directory :is(th,td):nth-child(4){display:none!important}
+.member:not(.companies) #topics :is(th,td):nth-child(5), .member #topics :is(th,td):nth-child(4),.member #directory :is(th,td):nth-child(4){display:none!important}
 .member #directory[data-layout=cards] #body td:last-child{grid-column:1/-1;text-align:left}
 .member #trend p b{overflow-wrap:anywhere;max-width:100%}
 .dark .tabs button.on,.dark #tags button.active,.dark button#download,.dark button#submit{background:#9eeace!important;color:#102e32!important}

@@ -28,7 +28,7 @@ export async function snapshots(token,transport=fetch){
  return lists;
 }
 
-const callback='https://linkedin-atlas.sethit.workers.dev/api/linkedin/callback';
+const callback='https://linkedin-atlas.networkatlas.workers.dev/api/linkedin/callback';
 const headers={'Cache-Control':'no-store','Referrer-Policy':'no-referrer'};
 const hash=async text=>new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(text)));
 const hex=bytes=>Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('');

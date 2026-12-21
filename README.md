@@ -20,7 +20,7 @@ The owner can create single-use 24-hour invitation links under Profile. Registra
 
 ## LinkedIn integration (disabled until approved)
 
-Use a dedicated Member Data Portability (3rd Party) application. Register https://linkedin-atlas.sethit.workers.dev/api/linkedin/callback as the OAuth redirect. Configure LINKEDIN_ID, LINKEDIN_SECRET and a separate random LINKEDIN_STORAGE_KEY via Wrangler secrets after approval. Keep the storage key fixed for existing authorizations. Do not reuse the app's original sharing credentials.
+Use a dedicated Member Data Portability (3rd Party) application. Register https://linkedin-atlas.networkatlas.workers.dev/api/linkedin/callback as the OAuth redirect. Configure LINKEDIN_ID, LINKEDIN_SECRET and a separate random LINKEDIN_STORAGE_KEY via Wrangler secrets after approval. Keep the storage key fixed for existing authorizations. Do not reuse the app's original sharing credentials.
 
 Once configured, members connect through Profile → Data & LinkedIn sync. Tokens are encrypted in the Worker and removed on disconnect. Sign-in and hourly checks while visible request CONNECTIONS and COMPANY_FOLLOWS. This is additive, not a real-time feed. Name and date fallbacks can miss duplicates or coalesce namesakes. The two domains are processed in the Worker and the browser saves merged encrypted data. Verify live payload fields, refresh frequency and authorization expiry with the approved application before wider rollout.
 

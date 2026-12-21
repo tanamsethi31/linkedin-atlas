@@ -7,7 +7,7 @@ const snapshot = readFileSync('../Atlas-private.json');
 if (createHash('sha256').update(snapshot).digest('hex') !== 'c6afecba25e3245e103e442d8894cf2f34eca74dcdf37d1d603e1e6545882873') throw Error('Unexpected snapshot');
 if (!existsSync(credentials)) {
   const password = randomBytes(18).toString('base64url');
-  writeFileSync(credentials, 'LinkedIn Atlas\nhttps://linkedin-atlas.sethit.workers.dev/\nUsername: atlas\nPassword: '+password+'\n', {mode:0o600, flag:'wx'});
+  writeFileSync(credentials, 'LinkedIn Atlas\nhttps://linkedin-atlas.networkatlas.workers.dev/\nUsername: atlas\nPassword: '+password+'\n', {mode:0o600, flag:'wx'});
 }
 const password = readFileSync(credentials,'utf8').match(/^Password: ([A-Za-z0-9_-]{24})$/m)?.[1];
 if (!password) throw Error('Expected the original Atlas credential file');

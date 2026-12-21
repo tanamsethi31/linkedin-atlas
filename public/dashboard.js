@@ -121,7 +121,7 @@ function switchTo(m){
   $('year').innerHTML='<option value="">All years</option>'+opts([...new Set((m?firms:people).map(r=>r[3].slice(0,4)))].sort().reverse());
  }
 
- mode=m;restoreView();syncTopics();data=m?firms:people;topics=m?firmTopics:indexTopics;$('basis').hidden=!!m;$('review').hidden=!!m;$('firmFilter').hidden=!m;$('firmReview').hidden=!m;$('areas').querySelector('.scroll').scrollTop=0;
+ mode=m;document.body.classList.toggle('companies',!!m);restoreView();syncTopics();data=m?firms:people;topics=m?firmTopics:indexTopics;$('basis').hidden=!!m;$('review').hidden=!!m;$('firmFilter').hidden=!m;$('firmReview').hidden=!m;$('areas').querySelector('.scroll').scrollTop=0;
  $('areas').querySelector('.sub').textContent=m?'Select a sector to explore its companies. Aviation covers specialists. Aviation practice identifies diversified firms with a documented aviation business. Other categories can overlap.':'Employer sectors and role specialisms can overlap. Select a count to see the evidence in the directory.';
  $('areas').querySelector('h2').textContent=m?'Industry coverage':'Industries, roles & affiliations';
  document.querySelectorAll('.tabs button').forEach((b,i)=>b.classList.toggle('on',i===m));
@@ -184,7 +184,7 @@ function render(){
 }
 $('reset').onclick=reset;$('q').oninput=apply;$('basis').onchange=()=>{if($('basis').selectedIndex>=3)tag='';apply()};$('segment').onchange=$('contact').onchange=$('sort').onchange=$('statusFilter').onchange=apply;
 $('download').onclick=()=>{
- const rows=[mode?['Organisation','Followed','Industries','Activity','Source','New aviation match','Connections','Two-way contacts']:['Name','Employer','Position','Connected','Profile','Email','Sent','Received','Last message UTC','Employer sectors','Employer evidence','Role topics','Aviation review','Following employer'],...results.map(r=>mode?[r[0],r[3],r[6].join(' | '),r[2],r[7],r[8]?'Yes':'No',hits(r),depth(r)]:[...r.slice(0,9),Object.keys(r[9][0]).join(' | '),Object.values(r[9][0]).join(' | '),r[9][1].join(' | '),r[9][2]?'Possible':r[9][3]?'Added':r[9][4]?'Original':'',r[1]?match(r)?'Yes':'No':'Unknown'])];
+ const rows=[mode?['Organisation','Followed','Industries','Activity','Source','New aviation match','Connections',...(isGuest?[]:['Two-way contacts'])]:['Name','Employer','Position','Connected','Profile','Email',...(isGuest?[]:['Sent','Received','Last message UTC']),'Employer sectors','Employer evidence','Role topics','Aviation review','Following employer'],...results.map(r=>mode?[r[0],r[3],r[6].join(' | '),r[2],r[7],r[8]?'Yes':'No',hits(r),...(isGuest?[]:[depth(r)])]:[...r.slice(0,isGuest?6:9),Object.keys(r[9][0]).join(' | '),Object.values(r[9][0]).join(' | '),r[9][1].join(' | '),r[9][2]?'Possible':r[9][3]?'Added':r[9][4]?'Original':'',r[1]?match(r)?'Yes':'No':'Unknown'])];
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=mode?'companies.csv':'connections.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 };
 if(isGuest){
