@@ -12,3 +12,5 @@
 !worker.js
 !linkedin.js
 vault.generated.js
+
+!public/privacy.html
