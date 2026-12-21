@@ -340,3 +340,46 @@ if(!pendingInvite){
   return authenticate(true);
  }).catch(()=>{});
 }
+
+// Rotation uses the current online snapshot and commits new data and verifier together.
+element('generatePassword').onclick=()=>{
+ element('replacementPassword').value=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replaceAll('/','_').replaceAll('+','-');
+ element('passwordSaved').checked=false;element('passwordStatus').textContent='';
+};
+element('passwordChange').onsubmit=async event=>{
+ event.preventDefault();
+ const status=element('passwordStatus'),button=element('applyPassword');
+ if(button.disabled)return;
+ button.disabled=true;status.textContent='Saving your new password…';
+ let newToken,newKey,oldToken=sessionToken;
+ try{
+  const oldMaterial=await crypto.subtle.importKey('raw',encoder.encode(element('oldPassword').value.trim()),'HKDF',false,['deriveBits']);
+  const oldDerived=btoa(String.fromCharCode(...new Uint8Array(await keyFor(oldMaterial,'login'))));
+  if(oldDerived!==sessionToken)throw Error('Current password is incorrect.');
+  const password=element('replacementPassword').value;
+  if(!/^[A-Za-z0-9_-]{24}$/.test(password))throw Error('Generate a new password first.');
+  const material=await crypto.subtle.importKey('raw',encoder.encode(password),'HKDF',false,['deriveBits']);
+  newToken=btoa(String.fromCharCode(...new Uint8Array(await keyFor(material,'login'))));
+  if(newToken===oldToken)throw Error('Generate a different password.');
+  newKey=await crypto.subtle.importKey('raw',await keyFor(material,'snapshot'),'AES-GCM',false,['encrypt','decrypt']);
+  const response=await api('snapshot');
+  if(!response.ok)throw Error('Please reconnect and sign in again.');
+  const previous=response.status===204?new ArrayBuffer(0):await response.arrayBuffer();
+  const clear=previous.byteLength?await crypto.subtle.decrypt({name:'AES-GCM',iv:previous.slice(0,12)},sessionKey,previous.slice(12)):encoder.encode(JSON.stringify({rows:[[],[]]}));
+  const iv=crypto.getRandomValues(new Uint8Array(12));
+  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},newKey,clear);
+  const prefix=new Uint8Array(4);new DataView(prefix.buffer).setUint32(0,previous.byteLength);
+  const updated=await new Blob([iv,encrypted]).arrayBuffer();
+  const response2=await api('password',new Blob([prefix,previous,updated]),{'X-Atlas-New-Key':newToken});
+  if(!response2.ok)throw Error(response2.status===409?'Your dashboard changed while saving. Please try again.':'Password change failed. Your existing password remains valid.');
+  sessionToken=newToken;sessionKey=newKey;
+  await storage('put',updated,cacheKey()).catch(()=>{});
+  try{await storage('put',{account,token:newToken,key:newKey},'remembered-session')}
+  catch{await storage('delete','remembered-session').catch(()=>{});}
+  element('oldPassword').value='';element('passwordSaved').checked=false;
+  status.textContent='Password changed. Keep the new password saved; you will need it on your other devices.';
+ }catch(error){
+  if(error instanceof TypeError){status.textContent='Connection interrupted. Your change may have completed. Save your new password and try signing in with it before trying the old one.';}
+  else status.textContent=error.message||'Could not change your password.';
+ }finally{button.disabled=false}
+};

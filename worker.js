@@ -35,9 +35,28 @@ export class Accounts extends DurableObject {
     this.sql.exec('DELETE FROM links WHERE user=?',user);
     this.sql.exec('DELETE FROM oauth WHERE user=?',user);
   }
-  valid(name,proof){
+  valid(name,proof,fallback){
     const row=this.sql.exec('SELECT verifier FROM users WHERE name=?',name).toArray()[0];
-    return !!row&&same(proof,row.verifier);
+    return row? same(proof,row.verifier) : name==='atlas'&&same(proof,fallback);
+  }
+  rotate(name,proof,fallback,expected,replacement,newVerifier,initial){
+    return this.ctx.storage.transactionSync(()=>{
+      if(!this.valid(name,proof,fallback))return 401;
+      const parts=this.sql.exec('SELECT data FROM chunks WHERE name=? ORDER BY seq',name).toArray();
+      const total=parts.reduce((n,p)=>n+p.data.byteLength,0);
+      if(parts.length){
+        if(total!==expected.byteLength)return 409;
+        let at=0;const old=new Uint8Array(expected);
+        for(const part of parts){for(const byte of new Uint8Array(part.data))if(old[at++]!==byte)return 409;}
+      }else if(name==='atlas'){
+        const a=new Uint8Array(expected),b=new Uint8Array(initial);
+        if(a.length!==b.length||a.some((x,i)=>x!==b[i]))return 409;
+      }else if(expected.byteLength!==0)return 409;
+      this.sql.exec('DELETE FROM chunks WHERE name=?',name);
+      for(let i=0;i<replacement.byteLength;i+=262144)this.sql.exec('INSERT INTO chunks VALUES (?,?,?)',name,i,replacement.slice(i,i+262144));
+      this.sql.exec('INSERT INTO users VALUES (?,?) ON CONFLICT(name) DO UPDATE SET verifier=excluded.verifier',name,newVerifier);
+      return 204;
+    });
   }
   invite(code){
     this.sql.exec('DELETE FROM invites WHERE expires <= ?', Date.now());
@@ -52,8 +71,8 @@ export class Accounts extends DurableObject {
       return 201;
     });
   }
-  access(name,proof,update){
-    if(name!=='atlas'&&!this.valid(name,proof))return reply(401);
+  access(name,proof,update,fallback){
+    if(!this.valid(name,proof,fallback))return reply(401);
     if(update){
       this.ctx.storage.transactionSync(()=>{
         this.sql.exec('DELETE FROM chunks WHERE name=?',name);
@@ -70,9 +89,10 @@ export default {
   async fetch(request,env){
     const url=new URL(request.url);
     const action=url.pathname;
+    if(action==='/-'&&request.method==='GET')return Response.redirect(url.origin+'/',302);
     const op=action.match(/^\/api\/linkedin\/(status|connect|refresh|disconnect|callback)$/)?.[1];
     if(op==='callback'&&request.method==='GET')return linkedIn(request,env,env.ACCOUNTS.getByName('private-v1'),null,op);
-    if(!op&&!['/api/snapshot','/api/invite','/api/register','/api/save'].includes(action))return reply(404);
+    if(!op&&!['/api/snapshot','/api/invite','/api/register','/api/save','/api/password'].includes(action))return reply(404);
     if(request.method!=='POST'||request.headers.get('Origin')!==url.origin)return reply(403);
     const token=request.headers.get('Authorization')?.match(/^Bearer ([A-Za-z0-9+/]{43}=)$/)?.[1];
     if(!token)return reply(401);
@@ -81,34 +101,48 @@ export default {
     if(!/^[a-z0-9_-]{3,30}$/.test(account))return reply(401);
     const accounts=env.ACCOUNTS.getByName('private-v1');
     if(op){
-      if(op==='callback'||!(account==='atlas'?same(proof,vault.verifier):await accounts.valid(account,proof)))return reply(401);
+      if(op==='callback'||!(await accounts.valid(account,proof,vault.verifier)))return reply(401);
       return linkedIn(request,env,accounts,account,op);
     }
     if(account==='atlas'){
-      if(!same(proof,vault.verifier))return reply(401);
+      if(!await accounts.valid(account,proof,vault.verifier))return reply(401);
       if(action==='/api/invite'){
         const code=hex(crypto.getRandomValues(new Uint8Array(24)));
         await accounts.invite(hex(await digest(new TextEncoder().encode(code))));
         return reply(200,code);
       }
       if(action==='/api/snapshot'){
-        const current=await accounts.access(account,proof,null);
+        const current=await accounts.access(account,proof,null,vault.verifier);
         if(current.status===200)return current;
         return reply(200,Uint8Array.from(atob(vault.blob),c=>c.charCodeAt(0)));
       }
-      if(action!=='/api/save'||!env.LINKEDIN_ID)return reply(403);
+      if(action!=='/api/password'&&(action!=='/api/save'||!env.LINKEDIN_ID))return reply(403);
     }
     if(action==='/api/register'){
       const code=request.headers.get('X-Invite')||'';
       if(!/^[a-f0-9]{48}$/.test(code))return reply(403);
       return reply(await accounts.register(hex(await digest(new TextEncoder().encode(code))),account,hex(proof)));
     }
-    if(action==='/api/snapshot')return accounts.access(account,proof,null);
+    if(action==='/api/snapshot')return accounts.access(account,proof,null,vault.verifier);
+    if(action==='/api/password'){
+      const newToken=request.headers.get('X-Atlas-New-Key');
+      if(!/^[A-Za-z0-9+/]{43}=$/.test(newToken||''))return reply(400);
+      const size=Number(request.headers.get('Content-Length'));
+      if(!Number.isInteger(size)||size<4+28||size>16777220)return reply(413);
+      const data=await request.arrayBuffer();
+      if(data.byteLength!==size)return reply(400);
+      const oldLength=new DataView(data).getUint32(0);
+      if(oldLength>8388608||4+oldLength+28>size||size-4-oldLength>8388608)return reply(400);
+      const expected=data.slice(4,4+oldLength), next=data.slice(4+oldLength);
+      const initial=account==='atlas'?Uint8Array.from(atob(vault.blob),c=>c.charCodeAt(0)).buffer:new ArrayBuffer(0);
+      const newProof=await digest(Uint8Array.from(atob(newToken),c=>c.charCodeAt(0)));
+      return reply(await accounts.rotate(account,proof,vault.verifier,expected,next,hex(newProof),initial));
+    }
     if(action!=='/api/save')return reply(403);
     const size=Number(request.headers.get('Content-Length'));
     if(size<28||size>8388608)return reply(413);
     const update=await request.arrayBuffer();
     if(update.byteLength!==size)return reply(400);
-    return accounts.access(account,proof,update);
+    return accounts.access(account,proof,update,vault.verifier);
   }
 };

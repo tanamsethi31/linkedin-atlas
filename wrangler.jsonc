@@ -1,6 +1,6 @@
 {
  "main":"worker.js",
- "name":"linkedin-atlas",
+ "name":"atlas",
  "compatibility_date":"2026-01-01",
  "assets":{"directory":"./public"},
  "durable_objects":{"bindings":[{"name":"ACCOUNTS","class_name":"Accounts"}]},

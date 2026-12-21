@@ -1,10 +1,10 @@
-const CACHE='atlas-shell-v7';
+const CACHE='atlas-shell-v8';
 const assets=['/','/start.js','/dashboard.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const shell=await caches.open(CACHE);
   await shell.addAll(assets.map(path=>new Request(path,{cache:'reload'})));
   // Reject mixed releases while the edge is updating.
-  for(const [path,marker] of [['/','id="prefs"'],['/start.js','remembered-session'],['/dashboard.js',"classList.toggle('companies'"]]){
+  for(const [path,marker] of [['/','id="prefs"'],['/start.js','passwordChange'],['/dashboard.js',"classList.toggle('companies'"]]){
     const response=await shell.match(path);
     if(!response||!(await response.text()).includes(marker)){
       await caches.delete(CACHE);

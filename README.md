@@ -20,9 +20,11 @@ The owner can create single-use 24-hour invitation links under Profile. Registra
 
 ## LinkedIn integration (disabled until approved)
 
-Use a dedicated Member Data Portability (3rd Party) application. Register https://linkedin-atlas.networkatlas.workers.dev/api/linkedin/callback as the OAuth redirect. Configure LINKEDIN_ID, LINKEDIN_SECRET and a separate random LINKEDIN_STORAGE_KEY via Wrangler secrets after approval. Keep the storage key fixed for existing authorizations. Do not reuse the app's original sharing credentials.
+Use a dedicated Member Data Portability (3rd Party) application. Register https://atlas.tanam.workers.dev/api/linkedin/callback as the OAuth redirect. Configure LINKEDIN_ID, LINKEDIN_SECRET and a separate random LINKEDIN_STORAGE_KEY via Wrangler secrets after approval. Keep the storage key fixed for existing authorizations. Do not reuse the app's original sharing credentials.
 
 Once configured, members connect through Profile → Data & LinkedIn sync. Tokens are encrypted in the Worker and removed on disconnect. Sign-in and hourly checks while visible request CONNECTIONS and COMPANY_FOLLOWS. This is additive, not a real-time feed. Name and date fallbacks can miss duplicates or coalesce namesakes. The two domains are processed in the Worker and the browser saves merged encrypted data. Verify live payload fields, refresh frequency and authorization expiry with the approved application before wider rollout.
 
 
 After sign-in the app remembers the account, derived access token and non-extractable decryption key in this device’s IndexedDB. Sign-out deletes the remembered session and cached snapshot. Anyone able to open the app in that device profile can access the dashboard until sign-out. Site storage clearing also signs the user out.
+
+Passwords can be rotated under Profile → Change password. The current snapshot is re-encrypted and its verifier updated atomically. The static owner vault remains a bootstrap fallback only before owner rotation; do not overwrite or recreate the Durable Object namespace. Users must sign out of other devices to remove offline snapshots.
