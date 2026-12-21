@@ -10,4 +10,5 @@
 !public/_headers
 !seal.mjs
 !worker.js
+!linkedin.js
 vault.generated.js

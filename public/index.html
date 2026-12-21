@@ -106,6 +106,50 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
  #views button{padding:10px 9px}
 }
 @media(prefers-reduced-motion:reduce){#views:before,#views button{transition:none}}
+.out{width:14px;height:14px;vertical-align:-2px;display:inline-block;margin-left:2px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
+#profile{display:flex;align-items:center;gap:6px;border-radius:32px;padding:3px 9px 3px 3px}
+#initials{border-radius:50%;background:#103c40;color:#bef5dc;display:grid;place-items:center;width:34px;height:34px;font-weight:650}
+#prefs{width:min(390px,94vw);max-height:88dvh;border:1px solid var(--line);border-radius:20px;margin:12px max(3%,calc((100vw - 1300px)/2)) auto auto;color:inherit;padding:22px;box-shadow:0 20px 70px #09292633;overscroll-behavior:contain}
+#prefs[open]{animation:enter .22s ease-out}#prefs::backdrop{background:#031c2055;backdrop-filter:blur(3px)}
+#prefs summary,#dark,#logout{display:flex;align-items:center;justify-content:space-between;font-size:15px;cursor:pointer;padding:15px 0;font-weight:550;list-style:none;border:none;background:none;width:100%}
+#prefs summary:after{content:'+';font-size:18px}#prefs details[open] summary:after{content:'−'}
+#prefs details,#dark{border-top:1px solid var(--line);border-radius:0}
+#prefs details[open]{padding-bottom:15px}#prefs input,#prefs select,#join input{width:100%;margin:5px 0 12px;font-size:16px}
+#prefs p,#join p{line-height:1.55;overflow-wrap:anywhere}
+#prefs #logout{color:#b64636;border-top:1px solid var(--line);border-radius:0;padding-bottom:0}
+#dark i{border-radius:20px;background:#a5bab4;width:40px;height:23px;padding:3px}
+#dark i:before{content:'';display:block;width:17px;height:17px;background:white;border-radius:50%;transition:transform .23s}
+#dark[aria-checked=true] i:before{transform:translateX(17px)}#dark[aria-checked=true] i{background:#138164}
+#closePrefs{font-size:20px;padding:3px 11px}#join button{margin:5px 0}
+#join input[type=checkbox]{width:auto;margin-right:8px}#join label{display:block}
+#prefs [hidden],#app [hidden],#welcome [hidden]{display:none!important}
+:root.dark{color-scheme:dark;background:#09191c}
+.dark body{background:#09191c;color:#e3f2ed;--line:#30474b;--green:#87e2bc}
+.dark :is(header,article,section,#welcome,#prefs,input,button,select,#directory[data-layout=cards] #body tr){background:#11292d;color:#e3f2ed;border-color:#30474b}
+.dark :is(#install,#topicPanel,.tabs,#views,th,#directory[data-layout=cards] #body td:first-child,tbody tr:hover,.sector,.delta){background:#1d3c3f;color:#b1edd6}
+.dark :is(.sub,small,footer,#notice,.tiny,.evidence,#views button,#body td[data-label]:before){color:#aecac4!important}
+.dark :is(#chart,#trend,#mix) text{fill:#d6eae4}
+.dark :is(#chart,#trend) path[stroke^="#e"],.dark #chart path{stroke:#385052}
+.dark :is(.link,a,#currentTopic,#focus,#plotnote){color:#8ce3c3}
+.dark :is(#submit,#download,.tabs .on,.active){background:#99ebcc;color:#0c3535}
+.dark #views:before,.dark #dark i{background:#247e6b}
+.dark #views button[aria-pressed=true]{color:white!important}
+.dark #prefs #logout{color:#ffac9f}.dark td,.dark th{border-color:#31494a!important}
+.dark .rank:after{background:linear-gradient(to right,#42b695 var(--v),#274145 var(--v))}
+.dark .meter{background:#274145}.dark #insight button{color:#153a37}
+.dark #profile{background:#1a3b3e}.dark #views button,.dark .link{background:none}
+.dark #insight{background:#153a3f}
+@media(max-width:600px){#prefs{margin:10px auto auto}#app nav .brand{font-size:16px}}
+@media(prefers-reduced-motion:reduce){#dark i:before{transition:none}}
+.member #topics :is(th,td):nth-child(4),.member #directory :is(th,td):nth-child(4){display:none!important}
+.member #directory[data-layout=cards] #body td:last-child{grid-column:1/-1;text-align:left}
+.member #trend p b{overflow-wrap:anywhere;max-width:100%}
+.dark .tabs button.on,.dark #tags button.active,.dark button#download,.dark button#submit{background:#9eeace!important;color:#102e32!important}
+.dark .tabs button:not(.on){background:transparent!important}
+.dark .link,.dark .navlink{color:#99ebcc!important;background:transparent!important}
+.dark #trend path.line{stroke:#70dcb4}.dark #trend circle{fill:#70dcb4}
+.dark .sector{color:#a5edd2!important;background:#20473f!important}
+.dark #prefs #logout{color:#ffb1a6!important}
 </style>
 <body><div id="welcome">
 <img width=72 height=72 src="/icon-180.png" alt="">
@@ -115,10 +159,31 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
 <button id="submit" type="submit">Sign in</button>
 <p id="notice" role="status">Your network is decrypted on this device.</p></form>
-<div id="install"><b>Atlas on iPhone</b><p>Open in Safari and tap Share → Add to Home Screen.</p></div></div>
-<div id="app" hidden><header><nav><div class=brand><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#133c39"/><path d="M7 29L21 8 33 29 21 22Z" fill="#a3edca"/><path d="M21 8V22L7 29Z" fill="#45b49b"/></svg>LinkedIn Atlas</div><div class=tabs><button onclick="switchTo(0)">Connections</button><button onclick="switchTo(1)">Companies</button></div><div class=row><small>19 Dec 2026</small><button id="logout">Sign out</button></div></nav></header>
+<form id="join" method="post" hidden><h2>Create a private dashboard</h2><p>Choose a username and save this generated password in your password manager. It cannot be recovered.</p>
+<label>Username<input id="newName" required minlength="3" maxlength="30" pattern="[a-z0-9_\-]{3,30}" autocapitalize="none" autocomplete="username" placeholder="Lowercase letters, digits, _ or -"></label>
+<label>Generated password<input id="newPass" readonly autocomplete="off"></label>
+<label><input type="checkbox" required>I saved my password</label>
+<button type="submit" class="active">Create account</button><p role="status" id="joinStatus"></p></form><div id="install"><b>Atlas on iPhone</b><p>Open in Safari and tap Share → Add to Home Screen.</p></div></div>
+<div id="app" hidden><header><nav><div class=brand><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#133c39"/><path d="M7 29L21 8 33 29 21 22Z" fill="#a3edca"/><path d="M21 8V22L7 29Z" fill="#45b49b"/></svg>LinkedIn Atlas</div><div class=tabs><button onclick="switchTo(0)">Connections</button><button onclick="switchTo(1)">Companies</button></div><div class=row><small id="stamp"></small><button id="profile" aria-label="Profile and settings" aria-haspopup="dialog"><span id="initials"></span><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7"><path d="m3 6 5 5 5-5"/></svg></button>
+<dialog id="prefs" aria-labelledby="prefTitle">
+<div class="row"><h2 id="prefTitle">Your profile</h2><button id="closePrefs" aria-label="Close settings">×</button></div>
+<p id="who"></p>
+<button id="dark" role="switch" aria-checked="false">Dark mode <i></i></button>
+<details><summary>Settings</summary>
+<label>Display name on this device<input id="nickname" maxlength="40"></label>
+<label>Default tab<select id="firstTab"><option>Connections</option><option>Companies</option></select></label>
+<button id="savePrefs">Save settings</button></details>
+<details id="dataPrefs"><summary>Data & LinkedIn sync</summary>
+<p id="dataSummary"></p><p id="syncStatus">Automatic sync is off. LinkedIn has not granted Atlas access to your network. New activity is not imported automatically.</p>
+<button id="linkAccount" hidden>Connect LinkedIn</button> <button id="disconnect" hidden>Disconnect</button><div id="imports" hidden><label>Import Connections.csv or Company Follows.csv<input type="file" id="csv" multiple accept=".csv,text/csv"></label><p>Importing replaces the corresponding list. Other lists stay unchanged. These files do not include conversations.</p><button id="saveData">Import and save</button><p role="status" id="importStatus"></p></div>
+<p>Atlas saves an encrypted copy online and caches it on this device. Sign out to clear this device’s cached copy.</p>
+<button id="toAbout">About your data</button></details>
+<details id="invitations" hidden><summary>Invite someone</summary><p>Each invitation opens an empty, private dashboard. The link can be used once within 24 hours.</p><button id="invite">Create invitation</button><input id="inviteLink" aria-label="Invitation link" readonly hidden><button hidden id="copyLink">Copy link</button><p id="inviteStatus" role="status"></p></details>
+<button id="logout">Sign out</button>
+</dialog>
+</div></nav></header>
 <main><div class=hero><svg viewBox="0 0 470 220" preserveAspectRatio="xMidYMid slice" id=art></svg><div class=eyebrow>My network &nbsp; / &nbsp; LinkedIn snapshot</div><div><h1 id=title></h1><div class=stats id=stats></div></div></div>
-<div class=row id=overview><h2>Network overview</h2><div><button class=navlink onclick="$('areas').scrollIntoView()">Topics ↓</button><button class=navlink onclick="jump()">Directory ↓</button></div></div>
+<div id="emptyData" hidden><p>Import your LinkedIn CSVs to populate your private dashboard.</p><button class="active" onclick="showProfile();element('dataPrefs').open=true">Import your data</button></div><div class=row id=overview><h2>Network overview</h2><div><button class=navlink onclick="$('areas').scrollIntoView()">Topics ↓</button><button class=navlink onclick="jump()">Directory ↓</button></div></div>
 <div id=panel><article id=trend class=trend></article><article id=mix></article></div><div id=insight></div><div class=grid><article><div class=row><h2 id=timeline></h2><select id=year aria-label="Chart period"><option value="">All years</option></select></div><div class=sub id=peak></div><svg id=chart></svg><div id=plotnote></div></article><article><h2 id=ranktitle></h2><div class=sub id=ranknote></div><div id=ranks></div></article></div>
 <section id=areas><h2>Your areas of interest</h2><div class=sub>Topics can overlap. Select a topic or a highlighted number to explore the matching records.</div><div class=scroll><table id=topics></table></div></section><section id=directory><div class=row><h2 id=heading></h2><div id="views" role="group" aria-label="Directory layout">
 <button data-view="cards" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>Cards</button>

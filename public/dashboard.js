@@ -1,5 +1,5 @@
 
-const [people,firms]=window.atlasData,$=id=>document.getElementById(id),lower=s=>s.toLowerCase(),num=n=>n.toLocaleString('en-US'),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),date=s=>new Date(s+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
+let [people,firms]=window.atlasData,$=id=>document.getElementById(id),lower=s=>s.toLowerCase(),num=n=>n.toLocaleString('en-US'),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),date=s=>new Date(s+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
 const counts=new Map, names=new Map, followed=new Set(firms.map(r=>lower(r[1])));
 for(let [,c] of people)if(c){let k=lower(c);counts.set(k,(counts.get(k)||0)+1);names.set(k,c)}
 const hits=r=>counts.get(lower(r[1]))||0, match=r=>followed.has(lower(r[1]));
@@ -11,15 +11,15 @@ $('art').innerHTML=art+'</g><g stroke="#93e9cc" fill="none"><path d="M32 209 Q18
 let mode=0,data=people,tag='',period='',company='',page=0,results=[];
 const opts=a=>a.map(x=>'<option>'+x+'</option>').join('');
 $('year').innerHTML+=opts([2026,2025,2024,2023,2022,2021]);
-const firmTopics=Object.fromEntries(['Aviation','Aviation practice','Finance','Data & AI','Advisory','Technology',...[...new Set(firms.flatMap(r=>r[6]))].filter(k=>!['Aviation','Aviation practice','Finance','Data & AI','Advisory','Technology','Needs review'].includes(k)).sort(),'Needs review'].map(k=>[k,null]));
+let firmTopics=Object.fromEntries(['Aviation','Aviation practice','Finance','Data & AI','Advisory','Technology',...[...new Set(firms.flatMap(r=>r[6]))].filter(k=>!['Aviation','Aviation practice','Finance','Data & AI','Advisory','Technology','Needs review'].includes(k)).sort(),'Needs review'].map(k=>[k,null]));
 function companyInfo(r){
- return '<td><div class=industry>'+r[6].map(k=>'<button class=sector onclick="drill(0,decodeURIComponent(this.dataset.cat))" data-cat="'+encodeURIComponent(k)+'">'+esc(k)+'</button>').join('')+'</div><div class=evidence>'+esc(r[2])+'</div>'+(r[7]?'<a class=ref href="'+esc(r[7])+'" target="_blank" rel="noopener noreferrer">Source ↗</a>':'')+(r[8]?'<small class=ref>New aviation match</small>':'')+'</td>'
+ return '<td><div class=industry>'+r[6].map(k=>'<button class=sector onclick="drill(0,decodeURIComponent(this.dataset.cat))" data-cat="'+encodeURIComponent(k)+'">'+esc(k)+'</button>').join('')+'</div><div class=evidence>'+esc(r[2])+'</div>'+(r[7]?'<a class=ref href="'+esc(r[7])+'" target="_blank" rel="noopener noreferrer">Source <svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>':'')+(r[8]?'<small class=ref>New aviation match</small>':'')+'</td>'
 }
 function firmView(i){reset();$('firmFilter').selectedIndex=i;apply();jump()}
 function firmOK(r){return (!tag||tagged(r,tag))&&[true,r[8],!!r[7],r[6].includes('Needs review'),r[6].includes('Aviation')||r[6].includes('Aviation practice')][$('firmFilter').selectedIndex]}
 const sectors=[...new Set(people.flatMap(r=>[...Object.keys(r[9][0]),...r[9][1]]))].sort((a,b)=>a.localeCompare(b));
 const mainTopics=['Aviation','Finance','Data & AI','Advisory','Technology','EY','Trinity'];
-const indexTopics=Object.fromEntries([...mainTopics,...sectors.filter(k=>!mainTopics.includes(k))].map(k=>[k,null]));
+let indexTopics=Object.fromEntries([...mainTopics,...sectors.filter(k=>!mainTopics.includes(k))].map(k=>[k,null]));
 let topics=indexTopics;
 function tagged(r,k,source=0){
  if(mode)return r[6].includes(k);
@@ -57,14 +57,19 @@ function insights(){
  $('mix').innerHTML='<h2>'+(mode?'Connections per company':'Conversation history')+'</h2><p class=sub>'+(mode?'Select a group to explore the companies.':'Select a group to see the people behind it.')+'</p><div class=ringbox><svg viewBox="0 0 160 160">'+arcs+'<g text-anchor="middle" fill="#133b38"><text x="80" y="81" font-size="26" font-weight="600">'+pct(n-vals[3],n)+'</text><text x="80" y="102" font-size="13">'+(mode?'connected':'messaged')+'</text></g></svg><div class=legend>'+vals.map((v,i)=>'<button onclick="drill('+(i+1)+')"><span class=dot style="background:'+colors[i]+'"></span>'+seg[i][0]+'<b>'+num(v)+'</b></button>').join('')+'</div></div>';
  let count=data.filter(seg[4][1]).length;
  $('insight').innerHTML='<strong>'+count+'</strong><span>'+(mode?'followed company records have at least one connection with two-way messages.':'connections had two-way conversations with you and no recorded messages in the last 180 days.')+'</span><button onclick="drill(5)">'+(mode?'See companies':'Review contacts')+' →</button>';
- const series=y=>Array.from({length:11},(_,i)=>data.filter(r=>r[3].startsWith(y+'-'+String(i+1).padStart(2,'0'))).length),a=series(2026),b=series(2025),sum=x=>x.reduce((s,v)=>s+v,0),max=Math.max(...a,...b,1),x=i=>40+i*53,y=v=>122-105*v/max,points=s=>s.map((v,i)=>x(i)+','+y(v)).join(' L'),months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov'.split(' ');
+ if(!isGuest){const series=y=>Array.from({length:11},(_,i)=>data.filter(r=>r[3].startsWith(y+'-'+String(i+1).padStart(2,'0'))).length),a=series(2026),b=series(2025),sum=x=>x.reduce((s,v)=>s+v,0),max=Math.max(...a,...b,1),x=i=>40+i*53,y=v=>122-105*v/max,points=s=>s.map((v,i)=>x(i)+','+y(v)).join(' L'),months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov'.split(' ');
  const caption='Jan–Nov 2026 compared with '+sum(b)+' in the same months of 2025';
  $('trend').innerHTML='<div class=row><h2>'+(mode?'Follow activity':'Connection activity')+'</h2><span class=tiny>Full months</span></div><div style="margin-top:8px"><b>'+sum(a)+'</b><span class=delta>'+(sum(a)>=sum(b)?'+':'')+((sum(a)/sum(b)-1)*100).toFixed(1)+'%</span> &nbsp; '+(mode?'follows':'connections')+'</div><div class=sub>'+caption+'</div><svg viewBox="0 0 590 155"><defs><linearGradient id=fade x2="0" y2="1"><stop stop-color="#65c7a6" stop-opacity=".45"/><stop offset="1" stop-color="#65c7a6" stop-opacity=".02"/></linearGradient></defs>'+[17,69,122].map((v,i)=>'<text font-size="12" text-anchor="end" fill="#627971" x="30" y="'+(v+4)+'">'+[max,Math.round(max/2),0][i]+'</text><path d="M40 '+v+'h530" stroke="#e1ebe6"/>').join('')+'<path d="M'+points(a)+' L570 122H40Z" fill="url(#fade)"/><path d="M'+points(b)+'" fill="none" stroke="#829b9b" stroke-width="2" stroke-dasharray="5 5"/><path class=line pathLength="1" d="M'+points(a)+'" fill="none" stroke="#108269" stroke-width="3"/>'+a.map((v,i)=>'<g tabindex="0" role="button" aria-label="'+months[i]+' 2026, '+v+'" style="cursor:pointer"><circle cx="'+x(i)+'" cy="'+y(v)+'" r="4" fill="#108269"/><text class="'+(i%2?'alternate':'')+'" text-anchor="middle" x="'+x(i)+'" y="148" fill="#516b65" font-size="13">'+months[i]+'</text><rect x="'+(x(i)-24)+'" width="48" height="155" fill="transparent"/></g>').join('')+'</svg><small id=readout>Solid line 2026 · Dashed line 2025 · Select a month to explore 2026</small>';
  $('trend').querySelectorAll('g').forEach((g,i)=>{g.onfocus=g.onmouseenter=()=>$('readout').textContent=months[i]+' 2026  ·  '+a[i]+'     /     '+months[i]+' 2025  ·  '+b[i]+'     /     Change '+(a[i]-b[i]>0?'+':'')+(a[i]-b[i]);g.onclick=()=>drill(0,'','2026-'+String(i+1).padStart(2,'0'));g.onkeydown=e=>{if(e.key==='Enter')g.onclick()}});
+ }else{
+   const total=data.length,matched=data.filter(mode?hits:match).length;
+   $('mix').innerHTML='<h2>Network overlap</h2><p style="font-size:30px">'+pct(matched,total)+'</p><p>'+matched+' '+(mode?'follows match your contacts':'people work at companies you follow')+'</p>';
+   $('trend').innerHTML='<h2>Latest additions</h2>'+[...data].sort((a,b)=>b[3].localeCompare(a[3])).slice(0,4).map(r=>'<p class=row><b>'+esc(r[0])+'</b><small>'+date(r[3])+'</small></p>').join('');
+ }
  const labels=mode?['Topic','Follows','No match','Two-way contact','With connections']:['Topic','People','At followed companies','Two-way','Two-way share'];
  $('topics').innerHTML='<thead><tr>'+labels.map(l=>'<th>'+l+'</th>').join('')+'</tr></thead><tbody>'+Object.entries(topics).map(([k,re])=>{
  let list=data.filter(r=>tagged(r,k)),m=list.filter(mode?hits:two).length,rate=pct(m,list.length);
- return '<tr><td><button class=link onclick="drill(0,\''+k+'\')">'+k+' ↗</button></td><td>'+list.length+'</td><td><button class=link onclick="drill('+(mode?4:0)+',\''+k+'\');if(!mode){$(\'statusFilter\').selectedIndex=1;apply()}">'+(mode?list.length-m:list.filter(match).length)+'</button></td><td><button class=link onclick="drill('+(mode?5:1)+',\''+k+'\')">'+list.filter(mode?depth:two).length+'</button></td><td>'+rate+'<div class=meter><i style="width:'+(list.length?rate:'0%')+'"></i></div></td></tr>'}).join('')+'</tbody>';
+ return '<tr><td><button class=link onclick="drill(0,\''+k+'\')">'+k+' <svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></button></td><td>'+list.length+'</td><td><button class=link onclick="drill('+(mode?4:0)+',\''+k+'\');if(mode&&isGuest){$(\'statusFilter\').selectedIndex=2;$(\'segment\').selectedIndex=0;apply()}else if(!mode){$(\'statusFilter\').selectedIndex=1;apply()}">'+(mode?list.length-m:list.filter(match).length)+'</button></td><td><button class=link onclick="drill('+(mode?5:1)+',\''+k+'\')">'+list.filter(mode?depth:two).length+'</button></td><td>'+rate+'<div class=meter><i style="width:'+(list.length?rate:'0%')+'"></i></div></td></tr>'}).join('')+'</tbody>';
 }
 
 
@@ -85,17 +90,37 @@ function displayView(choice,animate=false){
 }
 function restoreView(){
   let choice;
-  try{choice=localStorage.getItem('atlas-layout-'+mode)}catch{}
+  try{choice=localStorage.getItem('atlas-layout-'+account+'-'+mode)}catch{}
   displayView(choice==='cards'||choice==='table'?choice:directory.clientWidth<=880?'cards':'table');
 }
 viewPicker.onclick=event=>{
   const button=event.target.closest('button');
   if(!button||button.dataset.view===directory.dataset.layout)return;
   displayView(button.dataset.view,true);
-  try{localStorage.setItem('atlas-layout-'+mode,button.dataset.view)}catch{}
+  try{localStorage.setItem('atlas-layout-'+account+'-'+mode,button.dataset.view)}catch{}
 };
 
+function refreshRows(){
+ [people,firms]=window.atlasData;
+ reach.clear();for(const r of people)if(r[1]&&two(r))reach.set(lower(r[1]),(reach.get(lower(r[1]))||0)+1);counts.clear();names.clear();followed.clear();
+ for(const [,name] of firms)followed.add(lower(name));
+ for(const [,name] of people)if(name){const k=lower(name);counts.set(k,(counts.get(k)||0)+1);names.set(k,name)}
+ switchTo(people.length?0:1);
+}
 function switchTo(m){
+ if(isGuest||sessionInfo.date){
+  firmTopics=Object.fromEntries([...new Set(firms.flatMap(r=>r[6]))].sort().map(k=>[k,null]));
+  indexTopics=Object.fromEntries([...new Set(people.flatMap(r=>[...Object.keys(r[9][0]),...r[9][1]]))].sort().map(k=>[k,null]));
+ }
+ if(isGuest){
+  const empty=!(m?firms:people).length;
+  $('emptyData').hidden=!empty;
+  for(const node of document.querySelectorAll('#areas,#directory,#overview,.grid,#panel'))node.hidden=empty;
+  $('basis').options[3].hidden=$('basis').options[4].hidden=true;
+  $('segment').hidden=$('insight').hidden=true;
+  $('year').innerHTML='<option value="">All years</option>'+opts([...new Set((m?firms:people).map(r=>r[3].slice(0,4)))].sort().reverse());
+ }
+
  mode=m;restoreView();syncTopics();data=m?firms:people;topics=m?firmTopics:indexTopics;$('basis').hidden=!!m;$('review').hidden=!!m;$('firmFilter').hidden=!m;$('firmReview').hidden=!m;$('areas').querySelector('.scroll').scrollTop=0;
  $('areas').querySelector('.sub').textContent=m?'Select a sector to explore its companies. Aviation covers specialists. Aviation practice identifies diversified firms with a documented aviation business. Other categories can overlap.':'Employer sectors and role specialisms can overlap. Select a count to see the evidence in the directory.';
  $('areas').querySelector('h2').textContent=m?'Industry coverage':'Industries, roles & affiliations';
@@ -112,13 +137,18 @@ function switchTo(m){
  $('contact').hidden=!!m; $('q').placeholder=m?'Company, sector or activity':'Name, employer, role or email';
  $('statusFilter').innerHTML=opts(m?['All companies','With connections','No name match']:['All connections','Company followed','Company not followed','Employer missing']);
  $('sort').innerHTML=opts(['Newest first','Oldest first','Name A–Z',m?'Most connections':'Largest employers',m?'Most two-way contacts':'Last message',...(m?[]:['Most messages'])]);
+ if(isGuest){
+  $('review').hidden=$('firmReview').hidden=$('firmFilter').hidden=true;
+  $('areas').querySelector('.sub').textContent='Estimated from company and job keywords. Categories may overlap.';
+  $('sort').options.length=4;
+ }
  $('year').value='';insights();chart();reset();
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(let el of [$('panel'),$('title'),$('insight'),$('areas')])el.animate([{opacity:.25,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'});
 }
 function showCompany(k){if(mode)switchTo(0);reset();company=k;apply();jump()}
 function jump(){$('directory').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
-function chart(){
- let y=$('year').value,keys=y?Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0')):['2021','2022','2023','2024','2025','2026'],values=keys.map(k=>data.filter(r=>r[3].startsWith(k)).length),max=Math.max(...values),best=values.indexOf(max),months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),svg=$('chart'),w=svg.clientWidth,h=svg.clientHeight,step=w/keys.length,bw=Math.min(56,step*.63);
+function chart(){if(!data.length)return;
+ let y=$('year').value,keys=y?Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0')):[...new Set(data.map(r=>r[3].slice(0,4)))].sort(),values=keys.map(k=>data.filter(r=>r[3].startsWith(k)).length),max=Math.max(1,...values),best=values.indexOf(max),months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),svg=$('chart'),w=svg.clientWidth,h=svg.clientHeight,step=w/keys.length,bw=Math.min(56,step*.63);
  $('peak').textContent='Peak '+(y?'month · '+months[best]+' '+y:'year · '+keys[best])+' with '+max+(mode?' follows':' connections');
  $('plotnote').textContent=y?'Select a month to filter the directory':'Select a year to explore monthly totals';
  svg.innerHTML=[0,.25,.5,.75,1].map(t=>'<path stroke="#deebe4" stroke-dasharray="3 4" d="M0 '+(h-34-t*(h-62))+'h'+w+'"/>').join('')+values.map((n,i)=>{
@@ -143,7 +173,7 @@ function render(){
  let cols=mode?['Organisation','Industry & activity','Connections','Two-way contacts','Followed']:['Name & contact','Employer','Position & evidence','Messages','Connected'];
  $('head').innerHTML='<tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
  $('body').innerHTML=results.slice(page*12,page*12+12).map(([n,c,t,d,u,email,sent,received,last],i)=>{
- let link=/^https:\/\/www\.linkedin\.com\/in\//i.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(n)+' ↗</a>':esc(n),h=counts.get(lower(c))||0;
+ let link=/^https:\/\/www\.linkedin\.com\/in\//i.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(n)+' <svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>':esc(n),h=counts.get(lower(c))||0;
  if(email)link+='<br><a style="font-weight:400" href="mailto:'+encodeURIComponent(email).replace('%40','@')+'">'+esc(email)+'</a>';
  return '<tr><td>'+link+'</td>'+(mode?companyInfo(results[page*12+i])+'<td>'+(h?'<button class=link data-row="'+i+'">'+h+' '+(h===1?'person':'people')+' →</button>':'No match')+'</td><td>'+depth([n,c])+'</td>':'<td>'+esc(c||'—')+(followed.has(lower(c))?'<br><small>Following</small>':'')+'</td><td>'+esc(t||'—')+evidence(results[page*12+i])+'</td><td>'+(last?'<span style="white-space:nowrap">'+sent+' sent · '+received+' received</span><br><small>'+date(last)+'</small>':'<small>No match</small>')+'</td>')+'<td>'+date(d)+'</td></tr>'}).join('')||'<tr><td colspan=5>No matches. Try a broader search or reset your filters.</td></tr>';
  for(const row of $('body').rows)if(row.cells.length===cols.length)for(const cell of row.cells)cell.dataset.label=cols[cell.cellIndex];
@@ -156,4 +186,9 @@ $('reset').onclick=reset;$('q').oninput=apply;$('basis').onchange=()=>{if($('bas
 $('download').onclick=()=>{
  const rows=[mode?['Organisation','Followed','Industries','Activity','Source','New aviation match','Connections','Two-way contacts']:['Name','Employer','Position','Connected','Profile','Email','Sent','Received','Last message UTC','Employer sectors','Employer evidence','Role topics','Aviation review','Following employer'],...results.map(r=>mode?[r[0],r[3],r[6].join(' | '),r[2],r[7],r[8]?'Yes':'No',hits(r),depth(r)]:[...r.slice(0,9),Object.keys(r[9][0]).join(' | '),Object.values(r[9][0]).join(' | '),r[9][1].join(' | '),r[9][2]?'Possible':r[9][3]?'Added':r[9][4]?'Original':'',r[1]?match(r)?'Yes':'No':'Unknown'])];
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=mode?'companies.csv':'connections.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
-};switchTo(0)
+};
+if(isGuest){
+ document.body.classList.add('member');
+ $('panel').style.display='';
+}
+switchTo(Number(readPref('tab'))||0)

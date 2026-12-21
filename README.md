@@ -1,6 +1,6 @@
 # LinkedIn Atlas
 
-Single-owner PWA for the December 2026 network snapshot. On iPhone, use Safari → Share → Add to Home Screen, then sign in. Use a password manager for the generated credential. The signed-in page remains visible until sign-out or reload. Each device remembers its Cards/Table preferences separately for people and companies.
+Invite-only PWA for the December 2026 network snapshot. On iPhone, use Safari → Share → Add to Home Screen, then sign in. Use a password manager for the generated credential. The signed-in page remains visible until sign-out or reload. Each device remembers its Cards/Table preferences separately for people and companies.
 
 ## Deployment
 
@@ -12,4 +12,15 @@ Use Node 22 and Wrangler 4. This deployment requires local inputs. Do not deploy
 
 The Worker checks a derived bearer token and returns only an AES-GCM sealed snapshot. The browser derives separate login and encryption keys via HKDF. The owner password stays on the client. Never log the authorization header. Offline sign-in uses an encrypted IndexedDB copy. Signing out clears that browser's saved copy. Rotating the password and redeploying does not remotely erase earlier offline copies.
 
-There is no background LinkedIn sync. To update the dataset, prepare a compatible snapshot, review the trusted HTML fragments and schema, update the expected hash in seal.mjs and deploy again. Keep vault.generated.js, the password and all exports out of Git and the static directory.
+LinkedIn sync requires separate approval. To update the dataset, prepare a compatible snapshot, review the trusted HTML fragments and schema, update the expected hash in seal.mjs and deploy again. Keep vault.generated.js, the password and all exports out of Git and the static directory.
+
+## Profiles and accounts
+
+The owner can create single-use 24-hour invitation links under Profile. Registration creates an independent username and random password. The Accounts SQLite Durable Object stores invitation digests, credential verifiers and encrypted guest files. Each member can import their own English Connections.csv and Company Follows.csv. Imports replace the supplied list. Messages and curated owner classifications are not part of guest accounts. Browser settings are scoped by username. There is no password recovery.
+
+## LinkedIn integration (disabled until approved)
+
+Use a dedicated Member Data Portability (3rd Party) application. Register https://linkedin-atlas.sethit.workers.dev/api/linkedin/callback as the OAuth redirect. Configure LINKEDIN_ID, LINKEDIN_SECRET and a separate random LINKEDIN_STORAGE_KEY via Wrangler secrets after approval. Keep the storage key fixed for existing authorizations. Do not reuse the app's original sharing credentials.
+
+Once configured, members connect through Profile → Data & LinkedIn sync. Tokens are encrypted in the Worker and removed on disconnect. Sign-in and hourly checks while visible request CONNECTIONS and COMPANY_FOLLOWS. This is additive, not a real-time feed. Name and date fallbacks can miss duplicates or coalesce namesakes. The two domains are processed in the Worker and the browser saves merged encrypted data. Verify live payload fields, refresh frequency and authorization expiry with the approved application before wider rollout.
+
