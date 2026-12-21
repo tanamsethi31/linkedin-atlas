@@ -155,7 +155,7 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
 <img width=72 height=72 src="/icon-180.png" alt="">
 <h1>LinkedIn Atlas</h1><p>Sign in to your private network.</p>
 <form id="login" method="post">
-<label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="username">Account username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" aria-describedby="usernameHelp" required><small id="usernameHelp">This is your account username, which may be different from your display name.</small>
 <label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
 <button id="submit" type="submit">Sign in</button>
 <p id="notice" role="status">Your network is decrypted on this device.</p></form>
@@ -170,7 +170,7 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
 <p id="who"></p>
 <button id="dark" role="switch" aria-checked="false">Dark mode <i></i></button>
 <details><summary>Settings</summary>
-<label>Display name on this device<input id="nickname" maxlength="40"></label>
+<label>Display name on this device (does not change your sign-in username)<input id="nickname" maxlength="40"></label>
 <label>Default tab<select id="firstTab"><option>Connections</option><option>Companies</option></select></label>
 <button id="savePrefs">Save settings</button></details>
 <details id="passwordSettings"><summary>Change password</summary><p>Generate a new password and save it in a password manager before applying it. Your existing dashboard will be re-encrypted. You will need to sign in again on other devices.</p><form id="passwordChange"><label>Current password<input type="password" id="oldPassword" autocomplete="current-password" required></label><button type="button" id="generatePassword">Generate new password</button><label>New password<input id="replacementPassword" type="text" autocomplete="off" readonly required></label><label><input id="passwordSaved" type="checkbox" required style="width:auto;margin-right:8px">I have saved my new password</label><button type="submit" id="applyPassword">Change password</button><p id="passwordStatus" role="status"></p></form></details>

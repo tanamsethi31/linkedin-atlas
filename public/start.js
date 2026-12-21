@@ -165,7 +165,7 @@ async function authenticate(restored){
   script.onload=checkLink;document.body.append(script);
  }catch(error){
   if(restored&&(error.message==='credentials'||error.name==='OperationError'))await storage('delete','remembered-session').catch(()=>{});
-  showNotice(error.message==='credentials'||error.name==='OperationError'?'Please sign in again.':'Reconnect to the internet and try again.');
+  showNotice(error.message==='credentials'||error.name==='OperationError'?'Username or password is incorrect. Check your account username and your most recent password.':'Could not load your dashboard. Check your internet connection and try again.');
  }finally{submit.disabled=false}
 }
 const cacheKey=()=>account==='atlas'?'sealed-v2':'sealed-v2:'+account;
