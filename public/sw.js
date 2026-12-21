@@ -1,6 +1,18 @@
-const CACHE='atlas-shell-v2';
+const CACHE='atlas-shell-v3';
 const assets=['/','/start.js','/dashboard.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets).then(()=>self.skipWaiting()))));
+self.addEventListener('install',event=>event.waitUntil((async()=>{
+  const shell=await caches.open(CACHE);
+  await shell.addAll(assets.map(path=>new Request(path,{cache:'reload'})));
+  // Reject mixed releases while the edge is updating.
+  for(const [path,marker] of [['/','id="login"'],['/start.js','/api/snapshot'],['/dashboard.js','function displayView(']]){
+    const response=await shell.match(path);
+    if(!response||!(await response.text()).includes(marker)){
+      await caches.delete(CACHE);
+      throw new Error('Shell release mismatch');
+    }
+  }
+  await self.skipWaiting();
+})()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const name of await caches.keys())if(name.startsWith('atlas-shell-')&&name!==CACHE)await caches.delete(name);
   await self.clients.claim();
@@ -8,6 +20,6 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{
 self.addEventListener('fetch',event=>{
   const url=new URL(event.request.url);
   if(event.request.method==='GET'&&url.origin===self.location.origin&&assets.includes(url.pathname)){
-    event.respondWith(caches.match(url.pathname).then(hit=>hit||fetch(event.request)));
+    event.respondWith(caches.open(CACHE).then(shell=>shell.match(url.pathname)).then(hit=>hit||fetch(event.request)));
   }
 });
