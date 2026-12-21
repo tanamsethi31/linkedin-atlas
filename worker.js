@@ -16,6 +16,7 @@ export class Accounts extends DurableObject {
     this.sql.exec('CREATE TABLE IF NOT EXISTS invites (code TEXT PRIMARY KEY, expires INTEGER)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS users (name TEXT PRIMARY KEY, verifier TEXT)');
     this.sql.exec('CREATE TABLE IF NOT EXISTS chunks (name TEXT, seq INTEGER, data BLOB, PRIMARY KEY(name,seq))');
+    if(!this.sql.exec('PRAGMA table_info(users)').toArray().some(col=>col.name==='kdf'))this.sql.exec('ALTER TABLE users ADD COLUMN kdf TEXT');
   }
   begin(state,user){
     this.sql.exec('DELETE FROM oauth WHERE expires<=? OR user=?',Date.now(),user);
@@ -39,7 +40,11 @@ export class Accounts extends DurableObject {
     const row=this.sql.exec('SELECT verifier FROM users WHERE name=?',name).toArray()[0];
     return row? same(proof,row.verifier) : name==='atlas'&&same(proof,fallback);
   }
-  rotate(name,proof,fallback,expected,replacement,newVerifier,initial){
+  kdf(name){
+    const row=this.sql.exec('SELECT kdf FROM users WHERE name=?',name).toArray()[0];
+    return row?.kdf??'legacy';
+  }
+  rotate(name,proof,fallback,expected,replacement,newVerifier,initial,kdf){
     return this.ctx.storage.transactionSync(()=>{
       if(!this.valid(name,proof,fallback))return 401;
       const parts=this.sql.exec('SELECT data FROM chunks WHERE name=? ORDER BY seq',name).toArray();
@@ -54,7 +59,7 @@ export class Accounts extends DurableObject {
       }else if(expected.byteLength!==0)return 409;
       this.sql.exec('DELETE FROM chunks WHERE name=?',name);
       for(let i=0;i<replacement.byteLength;i+=262144)this.sql.exec('INSERT INTO chunks VALUES (?,?,?)',name,i,replacement.slice(i,i+262144));
-      this.sql.exec('INSERT INTO users VALUES (?,?) ON CONFLICT(name) DO UPDATE SET verifier=excluded.verifier',name,newVerifier);
+      this.sql.exec('INSERT INTO users(name,verifier,kdf) VALUES (?,?,?) ON CONFLICT(name) DO UPDATE SET verifier=excluded.verifier,kdf=excluded.kdf',name,newVerifier,kdf);
       return 204;
     });
   }
@@ -66,7 +71,7 @@ export class Accounts extends DurableObject {
     return this.ctx.storage.transactionSync(()=>{
       if(!this.sql.exec('SELECT 1 FROM invites WHERE code=? AND expires>?',code,Date.now()).toArray().length)return 403;
       if(this.sql.exec('SELECT 1 FROM users WHERE name=?',name).toArray().length)return 409;
-      this.sql.exec('INSERT INTO users VALUES (?,?)',name,hash);
+      this.sql.exec('INSERT INTO users(name,verifier) VALUES (?,?)',name,hash);
       this.sql.exec('DELETE FROM invites WHERE code=?',code);
       return 201;
     });
@@ -90,6 +95,13 @@ export default {
     const url=new URL(request.url);
     const action=url.pathname;
     if(action==='/-'&&request.method==='GET')return Response.redirect(url.origin+'/',302);
+    if(action==='/api/kdf'){
+      if(request.method!=='POST'||request.headers.get('Origin')!==url.origin)return reply(403);
+      const name=request.headers.get('X-Atlas-User')||'';
+      if(!/^[a-z0-9_-]{3,30}$/.test(name))return reply(400);
+      const kdf=await env.ACCOUNTS.getByName('private-v1').kdf(name);
+      return new Response(kdf,{headers:{...headers,'Content-Type':'text/plain'}});
+    }
     const op=action.match(/^\/api\/linkedin\/(status|connect|refresh|disconnect|callback)$/)?.[1];
     if(op==='callback'&&request.method==='GET')return linkedIn(request,env,env.ACCOUNTS.getByName('private-v1'),null,op);
     if(!op&&!['/api/snapshot','/api/invite','/api/register','/api/save','/api/password'].includes(action))return reply(404);
@@ -125,6 +137,8 @@ export default {
     }
     if(action==='/api/snapshot')return accounts.access(account,proof,null,vault.verifier);
     if(action==='/api/password'){
+      const kdf=request.headers.get('X-Atlas-Kdf')||'legacy';
+      if(kdf!=='legacy'&&!/^pbkdf2-sha256-600000:[a-f0-9]{32}$/.test(kdf))return reply(400);
       const newToken=request.headers.get('X-Atlas-New-Key');
       if(!/^[A-Za-z0-9+/]{43}=$/.test(newToken||''))return reply(400);
       const size=Number(request.headers.get('Content-Length'));
@@ -136,7 +150,7 @@ export default {
       const expected=data.slice(4,4+oldLength), next=data.slice(4+oldLength);
       const initial=account==='atlas'?Uint8Array.from(atob(vault.blob),c=>c.charCodeAt(0)).buffer:new ArrayBuffer(0);
       const newProof=await digest(Uint8Array.from(atob(newToken),c=>c.charCodeAt(0)));
-      return reply(await accounts.rotate(account,proof,vault.verifier,expected,next,hex(newProof),initial));
+      return reply(await accounts.rotate(account,proof,vault.verifier,expected,next,hex(newProof),initial,kdf));
     }
     if(action!=='/api/save')return reply(403);
     const size=Number(request.headers.get('Content-Length'));

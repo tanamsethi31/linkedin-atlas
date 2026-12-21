@@ -24,7 +24,7 @@ const keyFor = async (input,purpose) => crypto.subtle.deriveBits({
   name:'HKDF', hash:'SHA-256', salt:encoder.encode('linkedin-atlas-v2'), info:encoder.encode(purpose)
 }, input, 256);
 
-let account='',sessionToken='',sessionKey=null;
+let account='',sessionToken='',sessionKey=null,sessionKdf='legacy';
 const pendingInvite=location.hash.match(/^#join=([a-f0-9]{48})$/)?.[1];
 const prefKey=name=>'atlas:'+account+':'+name;
 const readPref=name=>{try{return localStorage.getItem(prefKey(name))}catch{return null}};
@@ -45,10 +45,10 @@ function showProfile(){
  identity();
  theme(readPref('dark')==='yes');
  element('firstTab').selectedIndex=Number(readPref('tab'))||0;
- element('prefs').showModal();
+ openProfileDialog();
 }
 element('profile').onclick=showProfile;
-element('closePrefs').onclick=()=>element('prefs').close();
+element('closePrefs').onclick=()=>closeProfileDialog();
 element('dark').onclick=()=>{
  const enabled=!document.documentElement.classList.contains('dark');
  savePref('dark',enabled?'yes':'no');theme(enabled)
@@ -56,12 +56,10 @@ element('dark').onclick=()=>{
 element('savePrefs').onclick=()=>{
  savePref('name',element('nickname').value.trim());
  savePref('tab',element('firstTab').selectedIndex);
- identity();element('prefs').close()
+ identity();closeProfileDialog()
 };
 element('toAbout').onclick=()=>{
- element('prefs').close();
- const details=document.querySelector('footer details');
- if(details){details.open=true;details.scrollIntoView()}
+ closeProfileDialog(()=>{const details=document.querySelector('footer details');if(details){details.open=true;details.scrollIntoView()}})
 };
 function api(action,body,extra={}){
  return fetch('/api/'+action,{method:'POST',body,headers:{Authorization:'Bearer '+sessionToken,'X-Atlas-User':account,...extra},cache:'no-store',redirect:'error'})
@@ -80,10 +78,36 @@ element('copyLink').onclick=async()=>{
  try{await navigator.clipboard.writeText(element('inviteLink').value);element('inviteStatus').textContent='Link copied.'}
  catch{element('inviteLink').select()}
 };
-async function keys(password){
- const material=await crypto.subtle.importKey('raw',encoder.encode(password),'HKDF',false,['deriveBits']);
- sessionToken=btoa(String.fromCharCode(...new Uint8Array(await keyFor(material,'login'))));
- sessionKey=await crypto.subtle.importKey('raw',await keyFor(material,'snapshot'),'AES-GCM',false,['encrypt','decrypt'])
+async function deriveMaterial(password,kdf){
+ if(kdf==='legacy')return crypto.subtle.importKey('raw',encoder.encode(password.trim()),'HKDF',false,['deriveBits']);
+ const m=/^pbkdf2-sha256-600000:([a-f0-9]{32})$/.exec(kdf);
+ if(!m)throw Error('Unsupported password format. Update Atlas and try again.');
+ const salt=Uint8Array.from(m[1].match(/../g),v=>parseInt(v,16));
+ const base=await crypto.subtle.importKey('raw',encoder.encode(password),'PBKDF2',false,['deriveBits']);
+ const stretched=await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt,iterations:600000},base,256);
+ return crypto.subtle.importKey('raw',stretched,'HKDF',false,['deriveBits']);
+}
+async function credentials(password,kdf){
+ const material=await deriveMaterial(password,kdf);
+ const token=btoa(String.fromCharCode(...new Uint8Array(await keyFor(material,'login'))));
+ const key=await crypto.subtle.importKey('raw',await keyFor(material,'snapshot'),'AES-GCM',false,['encrypt','decrypt']);
+ return {token,key};
+}
+async function keys(password,kdf='legacy'){
+ const result=await credentials(password,kdf);
+ sessionToken=result.token;sessionKey=result.key;sessionKdf=kdf;
+}
+async function loadKdf(name){
+ try{
+  const r=await fetch('/api/kdf',{method:'POST',headers:{'X-Atlas-User':name},cache:'no-store',redirect:'error'});
+  if(!r.ok)throw Error('unavailable');
+  const kdf=await r.text();
+  if(kdf!=='legacy'&&!/^pbkdf2-sha256-600000:[a-f0-9]{32}$/.test(kdf))throw Error('Unsupported password format. Update Atlas and try again.');
+  return kdf;
+ }catch(error){
+  if(error.message.startsWith('Unsupported'))throw error;
+  return await storage('get','kdf:'+name).catch(()=>null)||'legacy';
+ }
 }
 if(pendingInvite){
  form.hidden=true; element('join').hidden=false;
@@ -119,7 +143,7 @@ async function authenticate(restored){
   if(!restored){
    account=element('username').value.trim().toLowerCase();
    if(!/^[a-z0-9_-]{3,30}$/.test(account))throw Error('credentials');
-   await keys(element('password').value.trim());
+   await keys(element('password').value,await loadKdf(account));
   }
   let buffer,online=false;
   try{
@@ -146,7 +170,8 @@ async function authenticate(restored){
   }
   window.atlasData=info.rows;sessionInfo=info;
   if(!restored){
-   try{await storage('put',{account,token:sessionToken,key:sessionKey},'remembered-session')}
+   await storage('put',sessionKdf,'kdf:'+account).catch(()=>{});
+   try{await storage('put',{account,token:sessionToken,key:sessionKey,kdf:sessionKdf},'remembered-session')}
    catch{showNotice('Could not remember this sign-in on this device.')}
   }
   window.snapshotDate=info.date||(isGuest?null:'2026-12-19');
@@ -246,7 +271,7 @@ element('saveData').onclick=async()=>{
   element('dataSummary').textContent=updated[0].length+' connections · '+updated[1].length+' company follows';
   element('stamp').textContent=snapshotDate;
   element('csv').value='';status.textContent='Saved.';
-  refreshRows();element('prefs').close()
+  refreshRows();closeProfileDialog()
  }catch(e){status.textContent=e.message}
 };
 let sessionInfo,refreshTimer,refreshing=false;
@@ -336,16 +361,24 @@ async function refreshLinkedIn(){
 if(!pendingInvite){
  storage('get','remembered-session').then(saved=>{
   if(!saved||!saved.account||!saved.token||!saved.key)return;
-  account=saved.account;sessionToken=saved.token;sessionKey=saved.key;
+  account=saved.account;sessionToken=saved.token;sessionKey=saved.key;sessionKdf=saved.kdf||'legacy';
   return authenticate(true);
  }).catch(()=>{});
 }
 
 // Rotation uses the current online snapshot and commits new data and verifier together.
 element('generatePassword').onclick=()=>{
- element('replacementPassword').value=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replaceAll('/','_').replaceAll('+','-');
+ const value=btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(18)))).replaceAll('/','_').replaceAll('+','-');
+ element('replacementPassword').value=value;element('confirmPassword').value=value;
  element('passwordSaved').checked=false;element('passwordStatus').textContent='';
 };
+element('showReplacement').onclick=()=>{
+ const visible=element('replacementPassword').type==='password';
+ element('replacementPassword').type=visible?'text':'password';
+ element('showReplacement').setAttribute('aria-pressed',String(visible));
+ element('showReplacement').textContent=visible?'Hide password':'Show password';
+};
+element('replacementPassword').oninput=()=>{element('passwordSaved').checked=false};
 element('passwordChange').onsubmit=async event=>{
  event.preventDefault();
  const status=element('passwordStatus'),button=element('applyPassword');
@@ -353,15 +386,15 @@ element('passwordChange').onsubmit=async event=>{
  button.disabled=true;status.textContent='Saving your new password…';
  let newToken,newKey,oldToken=sessionToken;
  try{
-  const oldMaterial=await crypto.subtle.importKey('raw',encoder.encode(element('oldPassword').value.trim()),'HKDF',false,['deriveBits']);
-  const oldDerived=btoa(String.fromCharCode(...new Uint8Array(await keyFor(oldMaterial,'login'))));
+  const oldDerived=(await credentials(element('oldPassword').value,sessionKdf)).token;
   if(oldDerived!==sessionToken)throw Error('Current password is incorrect.');
   const password=element('replacementPassword').value;
-  if(!/^[A-Za-z0-9_-]{24}$/.test(password))throw Error('Generate a new password first.');
-  const material=await crypto.subtle.importKey('raw',encoder.encode(password),'HKDF',false,['deriveBits']);
-  newToken=btoa(String.fromCharCode(...new Uint8Array(await keyFor(material,'login'))));
+  if(password.length<16||encoder.encode(password).length>256)throw Error('Use 16 or more characters, up to 256 bytes.');
+  if(password!==element('confirmPassword').value)throw Error('The new passwords do not match.');
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  const nextKdf='pbkdf2-sha256-600000:'+Array.from(salt,x=>x.toString(16).padStart(2,'0')).join('');
+  const next=await credentials(password,nextKdf);newToken=next.token;newKey=next.key;
   if(newToken===oldToken)throw Error('Generate a different password.');
-  newKey=await crypto.subtle.importKey('raw',await keyFor(material,'snapshot'),'AES-GCM',false,['encrypt','decrypt']);
   const response=await api('snapshot');
   if(!response.ok)throw Error('Please reconnect and sign in again.');
   const previous=response.status===204?new ArrayBuffer(0):await response.arrayBuffer();
@@ -370,13 +403,14 @@ element('passwordChange').onsubmit=async event=>{
   const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},newKey,clear);
   const prefix=new Uint8Array(4);new DataView(prefix.buffer).setUint32(0,previous.byteLength);
   const updated=await new Blob([iv,encrypted]).arrayBuffer();
-  const response2=await api('password',new Blob([prefix,previous,updated]),{'X-Atlas-New-Key':newToken});
+  const response2=await api('password',new Blob([prefix,previous,updated]),{'X-Atlas-New-Key':newToken,'X-Atlas-Kdf':nextKdf});
   if(!response2.ok)throw Error(response2.status===409?'Your dashboard changed while saving. Please try again.':'Password change failed. Your existing password remains valid.');
-  sessionToken=newToken;sessionKey=newKey;
+  sessionToken=newToken;sessionKey=newKey;sessionKdf=nextKdf;
+  await storage('put',sessionKdf,'kdf:'+account).catch(()=>{});
   await storage('put',updated,cacheKey()).catch(()=>{});
-  try{await storage('put',{account,token:newToken,key:newKey},'remembered-session')}
+  try{await storage('put',{account,token:newToken,key:newKey,kdf:sessionKdf},'remembered-session')}
   catch{await storage('delete','remembered-session').catch(()=>{});}
-  element('oldPassword').value='';element('passwordSaved').checked=false;
+  element('oldPassword').value='';element('replacementPassword').value='';element('confirmPassword').value='';element('passwordSaved').checked=false;
   status.textContent='Password changed. Keep the new password saved; you will need it on your other devices.';
  }catch(error){
   if(error instanceof TypeError){status.textContent='Connection interrupted. Your change may have completed. Save your new password and try signing in with it before trying the old one.';}
