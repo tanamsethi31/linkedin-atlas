@@ -1,4 +1,4 @@
-const CACHE='atlas-shell-v6';
+const CACHE='atlas-shell-v7';
 const assets=['/','/start.js','/dashboard.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
 self.addEventListener('install',event=>event.waitUntil((async()=>{
   const shell=await caches.open(CACHE);
