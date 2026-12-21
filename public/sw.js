@@ -1,6 +1,6 @@
-const CACHE='atlas-shell-v1';
+const CACHE='atlas-shell-v2';
 const assets=['/','/start.js','/dashboard.js','/manifest.webmanifest','/icon-180.png','/icon-192.png','/icon-512.png'];
-self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets))));
+self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(assets).then(()=>self.skipWaiting()))));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   for(const name of await caches.keys())if(name.startsWith('atlas-shell-')&&name!==CACHE)await caches.delete(name);
   await self.clients.claim();

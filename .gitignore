@@ -8,3 +8,6 @@
 !public/icon-*.png
 !public/manifest.webmanifest
 !public/_headers
+!seal.mjs
+!worker.js
+vault.generated.js

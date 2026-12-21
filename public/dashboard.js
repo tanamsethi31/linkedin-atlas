@@ -73,8 +73,30 @@ const topicPrefs=[false,false];
 function syncTopics(){$('topicPanel').open=!compactTopics.matches||topicPrefs[mode]}
 $('topicPanel').addEventListener('toggle',()=>{if(compactTopics.matches)topicPrefs[mode]=$('topicPanel').open});
 compactTopics.addEventListener('change',syncTopics);
+const viewPicker=$('views'), directory=$('directory');
+function displayView(choice,animate=false){
+  directory.dataset.layout=choice;
+  for(const button of viewPicker.querySelectorAll('button')){
+    button.setAttribute('aria-pressed',String(choice===button.dataset.view));
+  }
+  if(animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+    $('body').animate([{opacity:.38,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:280,easing:'ease-out'});
+  }
+}
+function restoreView(){
+  let choice;
+  try{choice=localStorage.getItem('atlas-layout-'+mode)}catch{}
+  displayView(choice==='cards'||choice==='table'?choice:directory.clientWidth<=880?'cards':'table');
+}
+viewPicker.onclick=event=>{
+  const button=event.target.closest('button');
+  if(!button||button.dataset.view===directory.dataset.layout)return;
+  displayView(button.dataset.view,true);
+  try{localStorage.setItem('atlas-layout-'+mode,button.dataset.view)}catch{}
+};
+
 function switchTo(m){
- mode=m;syncTopics();data=m?firms:people;topics=m?firmTopics:indexTopics;$('basis').hidden=!!m;$('review').hidden=!!m;$('firmFilter').hidden=!m;$('firmReview').hidden=!m;$('areas').querySelector('.scroll').scrollTop=0;
+ mode=m;restoreView();syncTopics();data=m?firms:people;topics=m?firmTopics:indexTopics;$('basis').hidden=!!m;$('review').hidden=!!m;$('firmFilter').hidden=!m;$('firmReview').hidden=!m;$('areas').querySelector('.scroll').scrollTop=0;
  $('areas').querySelector('.sub').textContent=m?'Select a sector to explore its companies. Aviation covers specialists. Aviation practice identifies diversified firms with a documented aviation business. Other categories can overlap.':'Employer sectors and role specialisms can overlap. Select a count to see the evidence in the directory.';
  $('areas').querySelector('h2').textContent=m?'Industry coverage':'Industries, roles & affiliations';
  document.querySelectorAll('.tabs button').forEach((b,i)=>b.classList.toggle('on',i===m));

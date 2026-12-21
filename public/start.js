@@ -16,36 +16,57 @@ async function storage(method, ...args){
     tx.onabort = () => reject(tx.error);
   });
 }
-async function loadSnapshot(buffer,save){
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256',buffer));
-  if(Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('')!=='c6afecba25e3245e103e442d8894cf2f34eca74dcdf37d1d603e1e6545882873'){
-    showNotice('This file does not match this edition of Atlas. Choose the original Atlas-private.json.');
-    return;
-  }
-  const {rows,details} = JSON.parse(new TextDecoder().decode(buffer));
-  if(save) await storage('put',buffer,'snapshot');
-  for(const [key,value] of Object.entries(details)){
-    (key==='footer'?document.querySelector('footer'):element(key)).innerHTML=value;
-  }
-  window.atlasData=rows;
-  element('welcome').hidden=true;
-  element('app').hidden=false;
-  const script=document.createElement('script');
-  script.src='/dashboard.js';
-  script.onerror=()=>{element('welcome').hidden=false; element('app').hidden=true;showNotice('Reconnect and reload Atlas to finish setup.')};
-  document.body.append(script);
-}
-element('file').onchange=async event=>{
-  const file=event.target.files[0];
-  if(!file)return;
-  try {await loadSnapshot(await file.arrayBuffer(),true)}
-  catch {showNotice('Could not save your file. Check available device storage and try again.')}
-  finally {event.target.value=''}
+// Retire the earlier file import. Only encrypted responses are cached.
+storage('delete','snapshot').catch(()=>{});
+const encoder = new TextEncoder();
+const form = element('login');
+const keyFor = async (input,purpose) => crypto.subtle.deriveBits({
+  name:'HKDF', hash:'SHA-256', salt:encoder.encode('linkedin-atlas-v2'), info:encoder.encode(purpose)
+}, input, 256);
+
+form.onsubmit=async event=>{
+  event.preventDefault();
+  const submit=element('submit');
+  if(submit.disabled)return;
+  submit.disabled=true;
+  showNotice('Opening your network…');
+  try{
+    if(element('username').value.trim().toLowerCase()!=='atlas')throw Error('credentials');
+    const material=await crypto.subtle.importKey('raw',encoder.encode(element('password').value.trim()),'HKDF',false,['deriveBits']);
+    const token=btoa(String.fromCharCode(...new Uint8Array(await keyFor(material,'login'))));
+    const key=await crypto.subtle.importKey('raw',await keyFor(material,'snapshot'),'AES-GCM',false,['decrypt']);
+    let buffer,online=false;
+    try{
+      const response=await fetch('/api/snapshot',{method:'POST',headers:{Authorization:'Bearer '+token},cache:'no-store',redirect:'error'});
+      if(response.status===401)throw Error('credentials');
+      if(!response.ok)throw Error('service');
+      buffer=await response.arrayBuffer();
+      online=true;
+    }catch(error){
+      if(error.message==='credentials')throw error;
+      buffer=await storage('get','sealed-v2').catch(()=>null);
+      if(!buffer)throw Error('offline');
+    }
+    const clear=await crypto.subtle.decrypt({name:'AES-GCM',iv:buffer.slice(0,12)},key,buffer.slice(12));
+    const {rows,details}=JSON.parse(new TextDecoder().decode(clear));
+    if(online)await storage('put',buffer,'sealed-v2').catch(()=>{});
+    for(const [id,value] of Object.entries(details)){
+      (id==='footer'?document.querySelector('footer'):element(id)).innerHTML=value;
+    }
+    window.atlasData=rows;
+    element('password').value='';
+    element('welcome').hidden=true;
+    element('app').hidden=false;
+    const script=document.createElement('script');
+    script.src='/dashboard.js';
+    script.onerror=()=>{element('welcome').hidden=false;element('app').hidden=true;showNotice('Reconnect and reload to finish signing in.')};
+    document.body.append(script);
+  }catch(error){
+    showNotice(error.message==='credentials'||error.name==='OperationError'?'Check your username and password.':'Reconnect to the internet and try again.');
+  }finally{submit.disabled=false}
 };
-element('forget').onclick=async()=>{
-  if(confirm('Remove the saved network from this app? You’ll need the original file to import it again.')){
-    await storage('delete','snapshot');
-    location.reload();
-  }
+element('logout').onclick=async()=>{
+  element('app').hidden=true;
+  try{await storage('delete','sealed-v2')}finally{location.replace('/')}
 };
-storage('get','snapshot').then(bytes=>bytes&&loadSnapshot(bytes,false)).catch(()=>showNotice('Local storage unavailable. Try opening Atlas outside private browsing.'));
+window.addEventListener('pageshow',event=>{if(event.persisted&&!element('app').hidden) location.reload()});

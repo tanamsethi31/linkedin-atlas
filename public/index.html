@@ -49,25 +49,25 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
 #topicPanel[open] #tags{animation:enter .22s ease-out}
 }
 #directory{container-type:inline-size}
+ #directory[data-layout=cards] .scroll{overflow:visible}
+ #directory[data-layout=cards] table{display:block;min-width:0;width:100%}
+ #directory[data-layout=cards] thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ #directory[data-layout=cards] #body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
+ #directory[data-layout=cards] #body tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;min-width:0;border:1px solid #d5e3dd;border-radius:15px;background:white;overflow:hidden}
+ #directory[data-layout=cards] #body td{display:block;min-width:0;max-width:none;grid-column:1/-1;padding:8px 14px;white-space:normal;overflow-wrap:anywhere;border:0;font-size:14px;line-height:1.45}
+ #directory[data-layout=cards] #body td[data-label]:not(:first-child):before{content:attr(data-label);display:block;font-size:10px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#506e66;margin-bottom:4px}
+ #directory[data-layout=cards] #body td:first-child{background:#edf6f1;font-size:16px;font-weight:600;letter-spacing:-.25px;padding:13px 14px;margin-bottom:4px}
+ #directory[data-layout=cards] #body td:first-child a[href^="mailto"]{font-size:13px;letter-spacing:0;display:inline-block;padding-top:4px}
+ #directory[data-layout=cards] #body td:nth-last-child(2),#directory #body td:last-child:not(:only-child){grid-column:auto;border-top:1px solid #e3ebe7;padding-block:12px;margin-top:5px;font-size:13px}
+ #directory[data-layout=cards] #body td:last-child:not(:only-child){text-align:right;padding-left:4px}
+ #directory[data-layout=cards] #body td span{white-space:normal!important}
+ #directory[data-layout=cards] #body .evidence{font-size:13px}
+ #directory[data-layout=cards] #body .sector{white-space:normal;min-height:34px;padding-inline:10px}
+ #directory[data-layout=cards] #body .ref{font-size:13px;line-height:2}
+ #directory[data-layout=cards] #body button[data-row]{min-height:34px}
+ #directory[data-layout=cards] #body tr:has(td:only-child){grid-column:1/-1}
+ #directory[data-layout=cards] #body td:only-child{font-size:14px;margin:0}
 @container (max-width: 830px){
- #directory .scroll{overflow:visible}
- #directory table{display:block;min-width:0;width:100%}
- #directory thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
- #body{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}
- #body tr{display:grid;grid-template-columns:minmax(0,1fr) auto;align-content:start;min-width:0;border:1px solid #d5e3dd;border-radius:15px;background:white;overflow:hidden}
- #directory #body td{display:block;min-width:0;max-width:none;grid-column:1/-1;padding:8px 14px;white-space:normal;overflow-wrap:anywhere;border:0;font-size:14px;line-height:1.45}
- #body td[data-label]:not(:first-child):before{content:attr(data-label);display:block;font-size:10px;font-weight:650;letter-spacing:.08em;text-transform:uppercase;color:#506e66;margin-bottom:4px}
- #directory #body td:first-child{background:#edf6f1;font-size:16px;font-weight:600;letter-spacing:-.25px;padding:13px 14px;margin-bottom:4px}
- #directory #body td:first-child a[href^="mailto"]{font-size:13px;letter-spacing:0;display:inline-block;padding-top:4px}
- #directory #body td:nth-last-child(2),#directory #body td:last-child:not(:only-child){grid-column:auto;border-top:1px solid #e3ebe7;padding-block:12px;margin-top:5px;font-size:13px}
- #directory #body td:last-child:not(:only-child){text-align:right;padding-left:4px}
- #directory #body td span{white-space:normal!important}
- #directory #body .evidence{font-size:13px}
- #directory #body .sector{white-space:normal;min-height:34px;padding-inline:10px}
- #directory #body .ref{font-size:13px;line-height:2}
- #directory #body button[data-row]{min-height:34px}
- #directory #body tr:has(td:only-child){grid-column:1/-1}
- #directory #body td:only-child{font-size:14px;margin:0}
  #directory input,#directory select{min-width:0;min-height:44px;font-size:16px}
  #directory input{flex-basis:100%}
  #pager{gap:4px;flex-wrap:nowrap}
@@ -82,21 +82,47 @@ button:hover:not(:disabled){transform:translateY(-1px)}tbody tr:hover{background
 #welcome{width:min(440px,92%);margin:10vh auto;padding:32px;background:white;border-radius:22px;border:1px solid var(--line);box-shadow:0 20px 60px #123c3912}
 #welcome h1{margin:18px 0 0;font-size:34px}#welcome img{border-radius:18px}
 #install{background:#edf6f1;border-radius:12px;padding:17px;margin:26px 0}#install p{margin:5px 0 0}
-#pick{position:relative;display:block;padding:15px;text-align:center;background:#103c40;color:white;border-radius:12px;cursor:pointer;font-weight:600;overflow:hidden}
-#pick:focus-within{outline:3px solid #42ab98}#file{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}
-#notice{font-size:13px;color:#496962}#forget{margin-bottom:50px}
-@media(display-mode:standalone){#install{display:none}#pick{margin-top:24px}}
+#login label{display:block;font-weight:600;margin:15px 0 6px}
+#login input,#submit{width:100%;padding:13px;font-size:16px;border-radius:12px}
+#submit{margin:20px 0 0;background:#113f3d;color:white;font-weight:600}
+#notice{font-size:13px;color:#516c61;min-height:20px}
+#welcome{margin:6vh auto}
+#welcome img{width:58px;height:58px}
+#welcome h1{letter-spacing:-1.3px}
+#install{font-size:13px;margin:12px 0 0}
+@media(display-mode:standalone){#install{display:none}}
+#views{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;background:#e8f0ed;border-radius:32px;isolation:isolate}
+#views:before{content:'';position:absolute;inset:4px auto 4px 4px;width:calc(50% - 4px);border-radius:24px;background:#123d3b;box-shadow:0 2px 6px #0e443326;z-index:-1;transition:transform .32s cubic-bezier(.22,.85,.25,1)}
+[data-layout=table] #views:before{transform:translateX(100%)}
+#views button{display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:24px;padding:9px 12px;background:none;color:#335751;font-size:13px;font-weight:600;transition:color .25s}
+#views button[aria-pressed=true]{color:white}
+#views svg{width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.6}
+#heading{margin-right:auto}
+#directory .scroll{scrollbar-width:thin}
+#directory[data-layout=cards] #body{grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr))}
+@container(max-width:565px){
+ #heading{width:100%}
+ #download{padding:10px;font-size:12px}
+ #views button{padding:10px 9px}
+}
+@media(prefers-reduced-motion:reduce){#views:before,#views button{transition:none}}
 </style>
 <body><div id="welcome">
 <img width=72 height=72 src="/icon-180.png" alt="">
-<h1>LinkedIn Atlas</h1><p>Your network, stored on this device.</p>
-<div id="install"><b>Use Atlas on iPhone</b><p>In Safari, tap Share → Add to Home Screen. Open Atlas from your Home Screen, then choose your private Atlas file.</p></div>
-<label id="pick">Choose Atlas file<input id="file" type=file accept=".json,application/json"></label>
-<p id="notice" role="status">Choose Atlas-private.json from Files. Your contacts stay on this device.</p></div>
-<div id="app" hidden><header><nav><div class=brand><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#133c39"/><path d="M7 29L21 8 33 29 21 22Z" fill="#a3edca"/><path d="M21 8V22L7 29Z" fill="#45b49b"/></svg>LinkedIn Atlas</div><div class=tabs><button onclick="switchTo(0)">Connections</button><button onclick="switchTo(1)">Companies</button></div><div class=row><small>19 Dec 2026</small><span class=avatar>LA</span></div></nav></header>
+<h1>LinkedIn Atlas</h1><p>Sign in to your private network.</p>
+<form id="login" method="post">
+<label for="username">Username</label><input id="username" name="username" autocomplete="username" autocapitalize="none" spellcheck="false" required>
+<label for="password">Password</label><input id="password" name="password" type="password" autocomplete="current-password" required>
+<button id="submit" type="submit">Sign in</button>
+<p id="notice" role="status">Your network is decrypted on this device.</p></form>
+<div id="install"><b>Atlas on iPhone</b><p>Open in Safari and tap Share → Add to Home Screen.</p></div></div>
+<div id="app" hidden><header><nav><div class=brand><svg viewBox="0 0 40 40"><rect width="40" height="40" rx="12" fill="#133c39"/><path d="M7 29L21 8 33 29 21 22Z" fill="#a3edca"/><path d="M21 8V22L7 29Z" fill="#45b49b"/></svg>LinkedIn Atlas</div><div class=tabs><button onclick="switchTo(0)">Connections</button><button onclick="switchTo(1)">Companies</button></div><div class=row><small>19 Dec 2026</small><button id="logout">Sign out</button></div></nav></header>
 <main><div class=hero><svg viewBox="0 0 470 220" preserveAspectRatio="xMidYMid slice" id=art></svg><div class=eyebrow>My network &nbsp; / &nbsp; LinkedIn snapshot</div><div><h1 id=title></h1><div class=stats id=stats></div></div></div>
 <div class=row id=overview><h2>Network overview</h2><div><button class=navlink onclick="$('areas').scrollIntoView()">Topics ↓</button><button class=navlink onclick="jump()">Directory ↓</button></div></div>
 <div id=panel><article id=trend class=trend></article><article id=mix></article></div><div id=insight></div><div class=grid><article><div class=row><h2 id=timeline></h2><select id=year aria-label="Chart period"><option value="">All years</option></select></div><div class=sub id=peak></div><svg id=chart></svg><div id=plotnote></div></article><article><h2 id=ranktitle></h2><div class=sub id=ranknote></div><div id=ranks></div></article></div>
-<section id=areas><h2>Your areas of interest</h2><div class=sub>Topics can overlap. Select a topic or a highlighted number to explore the matching records.</div><div class=scroll><table id=topics></table></div></section><section id=directory><div class=row><h2 id=heading></h2><button id=download>Export results ↓</button></div><div id=firmReview class=sub hidden></div><div id=review class=sub></div><details id=topicPanel open><summary><span>Topics</span><strong id=currentTopic>All topics</strong></summary><div id=tags class=controls></div></details><div class=controls><input type=search id=q aria-label=Search><select id=statusFilter aria-label="Network overlap"></select><select id=contact aria-label="Contact details"></select><select id=firmFilter aria-label="Company review filter" hidden onchange="apply()"><option>All records</option><option>New aviation matches</option><option>Source linked</option><option>Needs review</option><option>All aviation links</option></select><select id=basis aria-label="Classification evidence"><option>All evidence</option><option>Employer evidence</option><option>Role evidence</option><option>New aviation matches</option><option>Possible aviation</option><option>Unclassified</option></select><select id=segment aria-label="Relationship filter"></select><select id=sort aria-label="Sort results"></select><button id=reset>Reset</button></div><div id=focus class=sub></div><div class=scroll><table><thead id=head></thead><tbody id=body></tbody></table></div><div id=pager class=row></div></section>
-<footer></footer><button id="forget">Remove data from this device</button></main></div>
+<section id=areas><h2>Your areas of interest</h2><div class=sub>Topics can overlap. Select a topic or a highlighted number to explore the matching records.</div><div class=scroll><table id=topics></table></div></section><section id=directory><div class=row><h2 id=heading></h2><div id="views" role="group" aria-label="Directory layout">
+<button data-view="cards" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="2" width="6" height="6" rx="1"/><rect x="12" y="2" width="6" height="6" rx="1"/><rect x="2" y="12" width="6" height="6" rx="1"/><rect x="12" y="12" width="6" height="6" rx="1"/></svg>Cards</button>
+<button data-view="table" aria-pressed="false"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="2" y="3" width="16" height="14" rx="2"/><path d="M2 8H18M2 12H18M8 8V17"/></svg>Table</button>
+</div><button id=download>Export results ↓</button></div><div id=firmReview class=sub hidden></div><div id=review class=sub></div><details id=topicPanel open><summary><span>Topics</span><strong id=currentTopic>All topics</strong></summary><div id=tags class=controls></div></details><div class=controls><input type=search id=q aria-label=Search><select id=statusFilter aria-label="Network overlap"></select><select id=contact aria-label="Contact details"></select><select id=firmFilter aria-label="Company review filter" hidden onchange="apply()"><option>All records</option><option>New aviation matches</option><option>Source linked</option><option>Needs review</option><option>All aviation links</option></select><select id=basis aria-label="Classification evidence"><option>All evidence</option><option>Employer evidence</option><option>Role evidence</option><option>New aviation matches</option><option>Possible aviation</option><option>Unclassified</option></select><select id=segment aria-label="Relationship filter"></select><select id=sort aria-label="Sort results"></select><button id=reset>Reset</button></div><div id=focus class=sub></div><div class=scroll><table><thead id=head></thead><tbody id=body></tbody></table></div><div id=pager class=row></div></section>
+<footer></footer></main></div>
 <script src="/start.js"></script></body></html>
