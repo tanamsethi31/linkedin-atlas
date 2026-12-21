@@ -24,3 +24,5 @@ Use a dedicated Member Data Portability (3rd Party) application. Register https:
 
 Once configured, members connect through Profile → Data & LinkedIn sync. Tokens are encrypted in the Worker and removed on disconnect. Sign-in and hourly checks while visible request CONNECTIONS and COMPANY_FOLLOWS. This is additive, not a real-time feed. Name and date fallbacks can miss duplicates or coalesce namesakes. The two domains are processed in the Worker and the browser saves merged encrypted data. Verify live payload fields, refresh frequency and authorization expiry with the approved application before wider rollout.
 
+
+After sign-in the app remembers the account, derived access token and non-extractable decryption key in this device’s IndexedDB. Sign-out deletes the remembered session and cached snapshot. Anyone able to open the app in that device profile can access the dashboard until sign-out. Site storage clearing also signs the user out.

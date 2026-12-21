@@ -108,14 +108,19 @@ function guestDetails(){
 }
 form.onsubmit=async event=>{
  event.preventDefault();
+ await authenticate(false);
+};
+async function authenticate(restored){
  const submit=element('submit');
  if(submit.disabled)return;
  submit.disabled=true;
  showNotice('Opening your network…');
  try{
-  account=element('username').value.trim().toLowerCase();
-  if(!/^[a-z0-9_-]{3,30}$/.test(account))throw Error('credentials');
-  await keys(element('password').value.trim());
+  if(!restored){
+   account=element('username').value.trim().toLowerCase();
+   if(!/^[a-z0-9_-]{3,30}$/.test(account))throw Error('credentials');
+   await keys(element('password').value.trim());
+  }
   let buffer,online=false;
   try{
    const response=await api('snapshot');
@@ -140,6 +145,10 @@ form.onsubmit=async event=>{
    (id==='footer'?document.querySelector('footer'):element(id)).innerHTML=value;
   }
   window.atlasData=info.rows;sessionInfo=info;
+  if(!restored){
+   try{await storage('put',{account,token:sessionToken,key:sessionKey},'remembered-session')}
+   catch{showNotice('Could not remember this sign-in on this device.')}
+  }
   window.snapshotDate=info.date||(isGuest?null:'2026-12-19');
   element('imports').hidden=!isGuest;
   element('invitations').hidden=isGuest;
@@ -155,13 +164,15 @@ form.onsubmit=async event=>{
   script.onerror=()=>{element('welcome').hidden=false;element('app').hidden=true;showNotice('Reconnect and reload to finish signing in.')};
   script.onload=checkLink;document.body.append(script);
  }catch(error){
-  showNotice(error.message==='credentials'||error.name==='OperationError'?'Check your username and password.':'Reconnect to the internet and try again.');
+  if(restored&&(error.message==='credentials'||error.name==='OperationError'))await storage('delete','remembered-session').catch(()=>{});
+  showNotice(error.message==='credentials'||error.name==='OperationError'?'Please sign in again.':'Reconnect to the internet and try again.');
  }finally{submit.disabled=false}
-};
+}
 const cacheKey=()=>account==='atlas'?'sealed-v2':'sealed-v2:'+account;
 element('logout').onclick=async()=>{
  element('prefs').close();element('app').hidden=true;
- try{await storage('delete',cacheKey())}finally{location.replace('/')}
+ try{await storage('delete','remembered-session');await storage('delete',cacheKey());location.replace('/')}
+ catch{element('app').hidden=false;alert('Could not clear this device’s saved sign-in. Please try signing out again.')}
 };
 window.addEventListener('pageshow',event=>{if(event.persisted&&!element('app').hidden) location.reload()});
 
@@ -320,4 +331,12 @@ async function refreshLinkedIn(){
   status.textContent='Last checked '+new Date().toLocaleString()+' · '+added+' additions. Checks hourly while open.'
  }catch{status.textContent='Could not refresh from LinkedIn. Your saved records are unchanged. Try again later or reconnect.'}
  finally{refreshing=false}
+}
+
+if(!pendingInvite){
+ storage('get','remembered-session').then(saved=>{
+  if(!saved||!saved.account||!saved.token||!saved.key)return;
+  account=saved.account;sessionToken=saved.token;sessionKey=saved.key;
+  return authenticate(true);
+ }).catch(()=>{});
 }
