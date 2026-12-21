@@ -1,0 +1,10 @@
+*
+!.gitignore
+!README.md
+!wrangler.jsonc
+!public/
+!public/index.html
+!public/*.js
+!public/icon-*.png
+!public/manifest.webmanifest
+!public/_headers
