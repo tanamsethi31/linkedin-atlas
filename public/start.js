@@ -126,7 +126,7 @@ if(pendingInvite){
   }catch{element('joinStatus').textContent='Reconnect and try again.'}
  }
 }
-const REVIEW_VERSION='riya-2026-12-20-v1';
+const REVIEW_VERSION='riya-2026-12-20-v2';
 async function applyReviewedSnapshot(info,previous){
  if(account!=='riya'||info.reviewVersion===REVIEW_VERSION||!info.rows[0].length)return info;
  const response=await api('reviewed-snapshot');
@@ -149,7 +149,8 @@ async function applyReviewedSnapshot(info,previous){
   }
   return [r[0],r[1],match[2],r[3],r[4],r[5],...match.slice(6)];
  }));
- const updated={...info,rows,details:review.details,reviewed:true,messages:true,reviewVersion:REVIEW_VERSION};
+ const updated={...info,rows,details:review.details,reviewed:true,messages:true,reviewVersion:REVIEW_VERSION,
+  employerAliases:review.employerAliases,messageDate:review.messageDate};
  const iv=crypto.getRandomValues(new Uint8Array(12));
  const encrypted=await crypto.subtle.encrypt({name:'AES-GCM',iv},sessionKey,encoder.encode(JSON.stringify(updated)));
  const buffer=await new Blob([iv,encrypted]).arrayBuffer();

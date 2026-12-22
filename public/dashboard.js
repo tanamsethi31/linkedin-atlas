@@ -1,8 +1,10 @@
 
 let [people,firms]=window.atlasData,$=id=>document.getElementById(id),lower=s=>s.toLowerCase(),num=n=>n.toLocaleString('en-US'),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),date=s=>new Date(s+'T12:00:00').toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-const counts=new Map, names=new Map, followed=new Set(firms.map(r=>lower(r[1])));
-for(let [,c] of people)if(c){let k=lower(c);counts.set(k,(counts.get(k)||0)+1);names.set(k,c)}
-const hits=r=>counts.get(lower(r[1]))||0, match=r=>followed.has(lower(r[1]));
+const companyKey=name=>{const key=lower(name.trim());return Object.hasOwn(sessionInfo.employerAliases||{},key)?sessionInfo.employerAliases[key]:key};
+const counts=new Map,names=new Map,followed=new Set(firms.map(r=>companyKey(r[1])));
+for(const [,name] of people)if(name){const key=companyKey(name);counts.set(key,(counts.get(key)||0)+1);if(!names.has(key))names.set(key,name)}
+for(const [,name] of firms)if(counts.has(companyKey(name)))names.set(companyKey(name),name);
+const hits=r=>counts.get(companyKey(r[1]))||0,match=r=>followed.has(companyKey(r[1]));
 let art='<g transform="rotate(-23 270 148)" stroke="#82ddc3" fill="none" stroke-opacity=".23" stroke-width=".8">';
 for(let i=1;i<=12;i++)art+='<ellipse cx="270" cy="148" rx="'+(166*Math.sin(i*Math.PI/24))+'" ry="166"/>';
 for(let i=-150;i<=150;i+=25)art+='<ellipse cx="270" cy="'+(148+i)+'" rx="'+Math.sqrt(166**2-i*i)+'" ry="12"/>';
@@ -35,15 +37,15 @@ function basisOK(r){
  return !b&&!tag||tagged(r,tag,b)
 }
 function evidence(r){
- const [em,job,maybe,added]=r[9];
+ const [em,job,maybe,added,original,source,note]=r[9];
  let lines=Object.entries(em).map(([k,v])=>'<div><b>'+esc(k)+'</b> · '+esc(v)+'</div>').join('');
  const role=job.length?'<div>Role · '+esc(job.join(' / '))+'</div>':'';
- return '<div class=evidence>'+(lines||role?'':'<small>Unclassified</small>')+lines+role+(added?'<small>New aviation match</small>':'')+(maybe?'<small>Possible aviation · unconfirmed</small>':'')+'</div>'
+ return '<div class=evidence>'+(lines||role?'':'<small>Unclassified</small>')+lines+role+(note?'<div>'+esc(note)+'</div>':'')+(source&&source.startsWith('https://')?'<a class=ref href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Source <svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>':'')+(added?'<small>New aviation match</small>':'')+(maybe?'<small>Possible aviation · unconfirmed</small>':'')+'</div>'
 }
-const two=r=>!!(r[6]&&r[7]),cold=r=>two(r)&&r[8]<new Date(new Date((snapshotDate||'2026-12-19')+'T12:00:00Z').getTime()-180*86400000).toISOString().slice(0,10),pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
+const two=r=>!!(r[6]&&r[7]),cold=r=>two(r)&&r[8]<new Date(new Date((sessionInfo.messageDate||snapshotDate||'2026-12-19')+'T12:00:00Z').getTime()-180*86400000).toISOString().slice(0,10),pct=(a,b)=>b?(100*a/b).toFixed(1)+'%':'—';
 const reach=new Map;
-for(let r of people)if(r[1]&&two(r))reach.set(lower(r[1]),(reach.get(lower(r[1]))||0)+1);
-const depth=r=>reach.get(lower(r[1]))||0;
+for(let r of people)if(r[1]&&two(r))reach.set(companyKey(r[1]),(reach.get(companyKey(r[1]))||0)+1);
+const depth=r=>reach.get(companyKey(r[1]))||0;
 const segments=[
  [['Two-way',two],['Sent only',r=>r[6]&&!r[7]],['Received only',r=>r[7]&&!r[6]],['No match',r=>!r[8]],['Two-way · over 180 days',cold],['Any messages',r=>r[8]]],
  [['5+ people',r=>hits(r)>=5],['2–4 people',r=>hits(r)>=2&&hits(r)<5],['1 person',r=>hits(r)===1],['No match',r=>!hits(r)],['Two-way contact',depth],['Connections, no two-way',r=>hits(r)&&!depth(r)]]
@@ -53,8 +55,20 @@ function insights(){
  const seg=segments[mode],colors=['#115c52','#2a9882','#88ccac','#dce9e5'],vals=seg.slice(0,4).map(s=>data.filter(s[1]).length),n=data.length;
  $('segment').innerHTML=opts([mode?'All network sizes':'All conversations',...seg.map(s=>s[0])]);
  let offset=0;
- const arcs=vals.map((v,i)=>{let a=100*v/n,z='<circle style="cursor:pointer" onclick="drill('+(i+1)+')" cx="80" cy="80" r="67" fill="none" stroke="'+colors[i]+'" stroke-width="16" pathLength="100" stroke-dasharray="'+a+' 100" stroke-dashoffset="-'+offset+'" transform="rotate(-90 80 80)"/>';offset+=a;return z}).join('');
+ const arcs=vals.map((v,i)=>{let a=n?100*v/n:0,z='<circle style="cursor:pointer" onclick="drill('+(i+1)+')" cx="80" cy="80" r="67" fill="none" stroke="'+colors[i]+'" stroke-width="16" pathLength="100" stroke-dasharray="'+a+' 100" stroke-dashoffset="-'+offset+'" transform="rotate(-90 80 80)"/>';offset+=a;return z}).join('');
  $('mix').innerHTML='<h2>'+(mode?'Connections per company':'Conversation history')+'</h2><p class=sub>'+(mode?'Select a group to explore the companies.':'Select a group to see the people behind it.')+'</p><div class=ringbox><svg viewBox="0 0 160 160">'+arcs+'<g text-anchor="middle" fill="#133b38"><text x="80" y="81" font-size="26" font-weight="600">'+pct(n-vals[3],n)+'</text><text x="80" y="102" font-size="13">'+(mode?'connected':'messaged')+'</text></g></svg><div class=legend>'+vals.map((v,i)=>'<button onclick="drill('+(i+1)+')"><span class=dot style="background:'+colors[i]+'"></span>'+seg[i][0]+'<b>'+num(v)+'</b></button>').join('')+'</div></div>';
+ const matchedPeople=people.filter(match).length,matchedFirms=firms.filter(hits).length;
+ const overlap=$('overlapSummary');
+ overlap.hidden=isGuest;
+ if(!isGuest){
+  const sent=people.reduce((total,row)=>total+row[6],0),received=people.reduce((total,row)=>total+row[7],0);
+  const contacts=people.filter(r=>r[8]).length;
+  const asOf=sessionInfo.messageDate||snapshotDate;
+  overlap.innerHTML='<div class=row><h2>Network overlap</h2><span class=tiny>'+(sessionInfo.employerAliases?'Name &amp; brand matches':'Employer name matches')+'</span></div><div class=overlap-stats>'+[
+   [matchedPeople,people.length,'Connections at followed companies',0,1],
+   [matchedFirms,firms.length,'Followed companies with connections',1,1]
+  ].map(([value,total,label,tab,filter])=>'<button class=overlap-stat onclick="overlapList('+tab+','+filter+')"><strong>'+num(value)+' <small>/ '+num(total)+'</small></strong><span>'+label+'</span><div class=meter><i style="width:'+(total?pct(value,total):'0%')+'"></i></div><small>'+pct(value,total)+' · Explore →</small></button>').join('')+'</div><p class=sub>'+num(sent+received)+' individual messages matched to '+num(contacts)+' connections · '+num(sent)+' sent · '+num(received)+' received'+(asOf?' · Archive through '+date(asOf):'')+'</p>';
+ }
  let count=data.filter(seg[4][1]).length;
  $('insight').innerHTML='<strong>'+count+'</strong><span>'+(mode?'followed company records have at least one connection with two-way messages.':'connections had two-way conversations with you and no recorded messages in the last 180 days.')+'</span><button onclick="drill(5)">'+(mode?'See companies':'Review contacts')+' →</button>';
  if(!isGuest){const series=y=>Array.from({length:11},(_,i)=>data.filter(r=>r[3].startsWith(y+'-'+String(i+1).padStart(2,'0'))).length),a=series(2026),b=series(2025),sum=x=>x.reduce((s,v)=>s+v,0),max=Math.max(...a,...b,1),x=i=>40+i*53,y=v=>122-105*v/max,points=s=>s.map((v,i)=>x(i)+','+y(v)).join(' L'),months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov'.split(' ');
@@ -108,9 +122,10 @@ viewPicker.onclick=event=>{
 
 function refreshRows(){
  [people,firms]=window.atlasData;
- reach.clear();for(const r of people)if(r[1]&&two(r))reach.set(lower(r[1]),(reach.get(lower(r[1]))||0)+1);counts.clear();names.clear();followed.clear();
- for(const [,name] of firms)followed.add(lower(name));
- for(const [,name] of people)if(name){const k=lower(name);counts.set(k,(counts.get(k)||0)+1);names.set(k,name)}
+ reach.clear();for(const r of people)if(r[1]&&two(r))reach.set(companyKey(r[1]),(reach.get(companyKey(r[1]))||0)+1);counts.clear();names.clear();followed.clear();
+ for(const [,name] of firms)followed.add(companyKey(name));
+ for(const [,name] of people)if(name){const k=companyKey(name);counts.set(k,(counts.get(k)||0)+1);if(!names.has(k))names.set(k,name)}
+ for(const [,name] of firms)if(counts.has(companyKey(name)))names.set(companyKey(name),name);
  switchTo(people.length?0:1);
 }
 function switchTo(m){
@@ -132,7 +147,7 @@ function switchTo(m){
  $('areas').querySelector('h2').textContent=m?'Industry coverage':'Industries, roles & affiliations';
  document.querySelectorAll('.tabs button').forEach((b,i)=>b.classList.toggle('on',i===m));
  $('title').textContent=m?'Companies you follow':'Your professional network';
- $('stats').innerHTML=(m?[[firms.length,'Company follows'],[firms.filter(hits).length,'With connections'],[firms.filter(r=>!hits(r)).length,'No name match']]:[[people.length,'Connections'],[counts.size,'Employer names'],[people.filter(match).length,'At companies you follow']]).map(([v,k])=>'<div><strong>'+num(v)+'</strong>'+k+'</div>').join('');
+ $('stats').innerHTML=(m?[[firms.length,'Company follows'],[firms.filter(hits).length,'With connections'],[firms.filter(r=>!hits(r)).length,'No name match']]:[[people.length,'Connections'],[new Set(people.map(r=>lower(r[1].trim())).filter(Boolean)).size,'Employer names'],[people.filter(match).length,'At companies you follow']]).map(([v,k])=>'<div><strong>'+num(v)+'</strong>'+k+'</div>').join('');
  $('timeline').textContent=m?'New follows':'New connections';
  $('ranktitle').textContent=m?'Where you know the most people':'Top employers';
  $('ranknote').textContent=m?'Connections at companies you follow':'Select an employer to see your connections';
@@ -152,6 +167,7 @@ function switchTo(m){
  if(!matchMedia('(prefers-reduced-motion: reduce)').matches)for(let el of [$('panel'),$('title'),$('insight'),$('areas')])el.animate([{opacity:.25,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:420,easing:'ease-out'});
 }
 function showCompany(k){if(mode)switchTo(0);reset();company=k;apply();jump()}
+function overlapList(tab,filter){if(mode!==tab)switchTo(tab);reset();$('statusFilter').selectedIndex=filter;apply();jump()}
 function jump(){$('directory').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})}
 function chart(){if(!data.length)return;
  let y=$('year').value,keys=y?Array.from({length:12},(_,i)=>y+'-'+String(i+1).padStart(2,'0')):[...new Set(data.map(r=>r[3].slice(0,4)))].sort(),values=keys.map(k=>data.filter(r=>r[3].startsWith(k)).length),max=Math.max(1,...values),best=values.indexOf(max),months='Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' '),svg=$('chart'),w=svg.clientWidth,h=svg.clientHeight,step=w/keys.length,bw=Math.min(56,step*.63);
@@ -167,7 +183,7 @@ function reviewList(b){reset();$('basis').selectedIndex=b;apply();jump()}
 function reset(){$('firmFilter').selectedIndex=0;$('basis').selectedIndex=0;tag=company=period='';$('q').value='';$('segment').selectedIndex=$('contact').selectedIndex=$('sort').selectedIndex=$('statusFilter').selectedIndex=0;apply()}
 function apply(){
  page=0;let term=lower($('q').value.trim()),s=$('statusFilter').selectedIndex;
- results=data.filter(r=>(!$('segment').selectedIndex||segments[mode][$('segment').selectedIndex-1][1](r))&&(mode||[true,r[5],r[4],!r[5]][$("contact").selectedIndex])&&(!company||lower(r[1])===company)&&r[3].startsWith(period)&&lower([...r.slice(0,3),mode?r[6].join(' '):r[5]].join(' ')).includes(term)&&(mode?firmOK(r):basisOK(r))&&(!s||(mode?s===1?hits(r):!hits(r):s===1?match(r):s===2?r[1]&&!match(r):!r[1])));
+ results=data.filter(r=>(!$('segment').selectedIndex||segments[mode][$('segment').selectedIndex-1][1](r))&&(mode||[true,r[5],r[4],!r[5]][$("contact").selectedIndex])&&(!company||companyKey(r[1])===company)&&r[3].startsWith(period)&&lower([...r.slice(0,3),mode?r[6].join(' '):r[5]].join(' ')).includes(term)&&(mode?firmOK(r):basisOK(r))&&(!s||(mode?s===1?hits(r):!hits(r):s===1?match(r):s===2?r[1]&&!match(r):!r[1])));
  results.sort([(a,b)=>b[3].localeCompare(a[3]),(a,b)=>a[3].localeCompare(b[3]),(a,b)=>a[0].localeCompare(b[0]),(a,b)=>hits(b)-hits(a),(a,b)=>mode?depth(b)-depth(a):b[8].localeCompare(a[8]),(a,b)=>b[6]+b[7]-a[6]-a[7]][$('sort').selectedIndex]);
  $('currentTopic').textContent=tag||'All topics';
  $('tags').innerHTML=['',...Object.keys(topics)].map(t=>'<button class="'+(tag===t?'active':'')+'">'+(t||'All topics')+'</button>').join('');
@@ -179,18 +195,18 @@ function render(){
  let cols=mode?['Organisation','Industry & activity','Connections','Two-way contacts','Followed']:['Name & contact','Employer','Position & evidence','Messages','Connected'];
  $('head').innerHTML='<tr>'+cols.map(c=>'<th>'+c+'</th>').join('')+'</tr>';
  $('body').innerHTML=results.slice(page*12,page*12+12).map(([n,c,t,d,u,email,sent,received,last],i)=>{
- let link=/^https:\/\/www\.linkedin\.com\/in\//i.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(n)+' <svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>':esc(n),h=counts.get(lower(c))||0;
+ let link=/^https:\/\/www\.linkedin\.com\/in\//i.test(u)?'<a href="'+esc(u)+'" target="_blank" rel="noopener noreferrer">'+esc(n)+' <svg class="out" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a>':esc(n),h=counts.get(companyKey(c))||0;
  if(email)link+='<br><a style="font-weight:400" href="mailto:'+encodeURIComponent(email).replace('%40','@')+'">'+esc(email)+'</a>';
- return '<tr><td>'+link+'</td>'+(mode?companyInfo(results[page*12+i])+'<td>'+(h?'<button class=link data-row="'+i+'">'+h+' '+(h===1?'person':'people')+' →</button>':'No match')+'</td><td>'+depth([n,c])+'</td>':'<td>'+esc(c||'—')+(followed.has(lower(c))?'<br><small>Following</small>':'')+'</td><td>'+esc(t||'—')+evidence(results[page*12+i])+'</td><td>'+(last?'<span style="white-space:nowrap">'+sent+' sent · '+received+' received</span><br><small>'+date(last)+'</small>':'<small>No match</small>')+'</td>')+'<td>'+date(d)+'</td></tr>'}).join('')||'<tr><td colspan=5>No matches. Try a broader search or reset your filters.</td></tr>';
+ return '<tr><td>'+link+'</td>'+(mode?companyInfo(results[page*12+i])+'<td>'+(h?'<button class=link data-row="'+i+'">'+h+' '+(h===1?'person':'people')+' →</button>':'No match')+'</td><td>'+depth([n,c])+'</td>':'<td>'+esc(c||'—')+(followed.has(companyKey(c))?'<br><small>'+(companyKey(c)!==lower(c.trim())?'Following · brand match':'Following')+'</small>':'')+'</td><td>'+esc(t||'—')+evidence(results[page*12+i])+'</td><td>'+(last?'<span style="white-space:nowrap">'+sent+' sent · '+received+' received</span><br><small>'+date(last)+'</small>':'<small>No match</small>')+'</td>')+'<td>'+date(d)+'</td></tr>'}).join('')||'<tr><td colspan=5>No matches. Try a broader search or reset your filters.</td></tr>';
  for(const row of $('body').rows)if(row.cells.length===cols.length)for(const cell of row.cells)cell.dataset.label=cols[cell.cellIndex];
- $('body').querySelectorAll('button[data-row]').forEach(b=>b.onclick=()=>showCompany(lower(results[page*12+Number(b.dataset.row)][1])));
+ $('body').querySelectorAll('button[data-row]').forEach(b=>b.onclick=()=>showCompany(companyKey(results[page*12+Number(b.dataset.row)][1])));
  $('pager').innerHTML='<button id=prev>← Previous</button><small>Page '+(page+1)+' of '+Math.max(1,Math.ceil(results.length/12))+'</small><button id=next>Next →</button>';
  $('prev').disabled=!page;$('next').disabled=(page+1)*12>=results.length;$('download').disabled=!results.length;
  for(let id of ['prev','next'])$(id).onclick=()=>{page+=id==='prev'?-1:1;render();jump()}
 }
 $('reset').onclick=reset;$('q').oninput=apply;$('basis').onchange=()=>{if($('basis').selectedIndex>=3)tag='';apply()};$('segment').onchange=$('contact').onchange=$('sort').onchange=$('statusFilter').onchange=apply;
 $('download').onclick=()=>{
- const rows=[mode?['Organisation','Followed','Industries','Activity','Source','New aviation match','Connections',...(isGuest?[]:['Two-way contacts'])]:['Name','Employer','Position','Connected','Profile','Email',...(isGuest?[]:['Sent','Received','Last message UTC']),'Employer sectors','Employer evidence','Role topics','Aviation review','Following employer'],...results.map(r=>mode?[r[0],r[3],r[6].join(' | '),r[2],r[7],r[8]?'Yes':'No',hits(r),...(isGuest?[]:[depth(r)])]:[...r.slice(0,isGuest?6:9),Object.keys(r[9][0]).join(' | '),Object.values(r[9][0]).join(' | '),r[9][1].join(' | '),r[9][2]?'Possible':r[9][3]?'Added':r[9][4]?'Original':'',r[1]?match(r)?'Yes':'No':'Unknown'])];
+ const rows=[mode?['Organisation','Followed','Industries','Activity','Source','New aviation match','Connections',...(isGuest?[]:['Two-way contacts'])]:['Name','Employer','Position','Connected','Profile','Email',...(isGuest?[]:['Sent','Received','Last message UTC']),'Employer sectors','Employer evidence','Role topics','Aviation review','Following employer','Research source','Research note'],...results.map(r=>mode?[r[0],r[3],r[6].join(' | '),r[2],r[7],r[8]?'Yes':'No',hits(r),...(isGuest?[]:[depth(r)])]:[...r.slice(0,isGuest?6:9),Object.keys(r[9][0]).join(' | '),Object.values(r[9][0]).join(' | '),r[9][1].join(' | '),r[9][2]?'Possible':r[9][3]?'Added':r[9][4]?'Original':'',r[1]?match(r)?'Yes':'No':'Unknown',r[9][5]||'',r[9][6]||''])];
  let a=document.createElement('a');a.href=URL.createObjectURL(new Blob(['\ufeff'+rows.map(row=>row.map(v=>'"'+String(v).replace(/^[=+@-]/,"'$&").replaceAll('"','""')+'"').join(',')).join('\r\n')],{type:'text/csv;charset=utf-8'}));a.download=mode?'companies.csv':'connections.csv';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
 };
 if(isGuest){
